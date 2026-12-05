@@ -13,8 +13,8 @@ Aplicación en Python con Streamlit conectada a PostgreSQL y MongoDB para gestio
 ## Clonación
 
 ```bash
-git clone https://github.com/TU_USUARIO/TU_REPOSITORIO.git
-cd TU_REPOSITORIO
+git clone https://github.com/MariRivera1/ProyectoFinalBDA_IDRI_MRF.git
+cd ProyectoFinalBDA_IDRI_MRF
 ```
 
 ## Dependencias y Entorno
