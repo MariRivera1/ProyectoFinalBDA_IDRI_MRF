@@ -1,0 +1,27 @@
+# Entornos virtuales y cache de Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+.conda/
+
+# Credenciales y secretos locales
+.env
+.streamlit/secrets.toml
+.streamlit/secrest.toml
+secrets.toml
+
+# Archivos pesados, respaldos y temporales
+*.zip
+*.tar.gz
+*.dump
+*.backup
+*.sql.gz
+*.bson
+.DS_Store
+Thumbs.db
+
+# Checkpoints de Jupyter y datos temporales
+.ipynb_checkpoints/
