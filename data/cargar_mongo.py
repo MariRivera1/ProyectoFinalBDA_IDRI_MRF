@@ -8,13 +8,19 @@ if not ruta_csv.exists():
 
 df=pd.read_csv(ruta_csv)
 df_extras=df[
-    df["id_mongo"].notna() & (df["id_mongo"].astype(str).str.strip() != "")
+    df["id_mongo"].notna()&(df["id_mongo"].astype(str).str.strip()!="")
 ].copy()
 
-client=MongoClient("mongodb://localhost:27017/")
-col=client["cafeteria_bd"]["extras_pedidos"]
-col.delete_many({})
-col.insert_many(df_extras.to_dict(orient="records"))
+# conservamos solo campos de enlace del pedido y el detalle de extras en mongo
+cols_mongo=[c for c in ["id_mongo","folio","fecha_hora","detalle_extras_mongo"] if c in df_extras.columns]
+docs_extras=df_extras[cols_mongo].where(pd.notna(df_extras[cols_mongo]),None).to_dict(orient="records")
 
-print("Documentos cargados:", col.count_documents({}))
-client.close()
+client=MongoClient("mongodb://localhost:27017/")
+try:
+    col=client["cafeteria_bd"]["extras_pedidos"]
+    col.delete_many({})
+    if docs_extras:
+        col.insert_many(docs_extras)
+    print("Documentos cargados:",col.count_documents({}))
+finally:
+    client.close()
