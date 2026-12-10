@@ -17,7 +17,7 @@ rutaLogo = Path(__file__).resolve().parent.parent / "data" / "logo.jpeg"
 carpetaMenuImg = Path(__file__).resolve().parent.parent / "data" / "menu"
 rutaCsv = Path(__file__).resolve().parent.parent / "data" / "dataset_cafeteria.csv"
 
-# Colores y estilos visuales de la pantalla
+#colores y estilos visuales de la pantalla
 estiloCafe = """
 <style>
 .stApp {
@@ -160,19 +160,19 @@ estiloCafe = """
     margin: 2px 0 6px 0;
 }
 
-[data-testid="stExpander"] {
-    background-color: #FFFDFB;
-    border: 1px solid #E5D9C9;
-    border-radius: 10px;
-    margin-bottom: 6px;
-}
-
 .fila-resumen {
     display: flex;
     justify-content: space-between;
     font-size: 14px;
     color: #5D4037;
     margin: 6px 0;
+}
+
+[data-testid="stExpander"] {
+    background-color: #FFFDFB;
+    border: 1px solid #E5D9C9;
+    border-radius: 10px;
+    margin-bottom: 6px;
 }
 
 .fila-total {
@@ -371,6 +371,7 @@ estiloCafe = """
     border-bottom: 1px solid #F0E6DA;
     font-size: 14px;
 }
+
 
 .detalle-total-fila {
     display: flex;
@@ -619,3 +620,261 @@ h1, h2, h3, h4 {
 }
 </style>
 """
+
+# Estos son extras de respaldo por si falla la carga desde las bds
+extrasRespaldo = {
+    "Shot espresso (+$8)": {"nombre": "Shot extra espresso", "precio": 8.0},
+    "Jarabe vainilla (+$8)": {"nombre": "Jarabe vainilla", "precio": 8.0},
+    "Jarabe caramelo (+$6)": {"nombre": "Jarabe de caramelo", "precio": 6.0},
+    "Leche almendra (+$10)": {"nombre": "Leche de almendra", "precio": 10.0},
+    "Leche deslactosada (+$6)": {"nombre": "Leche deslactosada", "precio": 6.0},
+    "Crema batida (+$8)": {"nombre": "Crema batida extra", "precio": 8.0},
+}
+
+menuLabels={
+    "bebida_caliente": "Bebidas Calientes",
+    "bebida_fria": "Bebidas Frías",
+    "reposteria": "Repostería",
+}
+
+pillLabels = {
+    "bebida_caliente": "Caliente",
+    "bebida_fria": "Fría",
+    "reposteria": "Repostería",
+}
+
+tablaPorMenu = {
+    "bebida_caliente": "bebidas_calientes",
+    "bebida_fria": "bebidas_frias",
+    "reposteria": "reposteria",
+}
+
+# Nombres de fotos que coinciden con cada clave de producto
+imagenesPorClave ={
+    "cal-001": "latte",
+    "cal-002": "americano",
+    "cal-003": "capuccino",
+    "cal-004": "mocha",
+    "cal-005": "espresso_doble",
+    "cal-006": "flat_white",
+    "cal-007": "Chai_latte_caliente",
+    "cal-008": "matcha_caliente",
+    "cal-009": "chocolate_calienteOax",
+    "cal-010": "cortado",
+    "fri-001": "frappe_oreo",
+    "fri-002": "frappe_magnum",
+    "fri-003": "Cold_brew",
+    "fri-004": "matcha_frio",
+    "fri-005": "Iced_VanillaLatte",
+    "fri-006": "Iced_Americano",
+    "fri-007": "frappe_caramelo",
+    "fri-008": "matcha_blanco",
+    "fri-009": "Cold_BrewCrema",
+    "fri-010": "iced_ChaiLatte",
+    "rep-001": "Croissant_Mantequilla",
+    "rep-002": "Cheesecake_Vasco",
+    "rep-003": "Brownie_Chocolate",
+    "rep-004": "galleta_chispaChocolate",
+    "rep-005": "panque_PlataNuez",
+    "rep-006": "roll_canela",
+    "rep-007": "tarta_limon",
+    "rep-008": "muffin_Arandanos",
+    "rep-009": "Pain_Chocolat",
+    "rep-010": "pastel_zanahoria",
+}
+
+
+def _estilizar_tabla(tabla: pd.DataFrame):
+    """Pinta las filas alternadas en tonos claros para que se lean mejor"""
+    def color_filas(fila):
+        # Alternamos el color segun si el renglon es par o impar
+        fondo = "#FFFDFB" if fila.name % 2 == 0 else "#F7EFE8"
+        return [f"background-color:{fondo};color:#3B2820;"] * len(fila)
+
+    return tabla.reset_index(drop=True).style.apply(color_filas, axis=1)
+
+
+def error_pg(exc: Exception) -> str:
+    """Saca el mensaje directo del error cuando algo falla en la base de datos"""
+    orig = getattr(exc, "orig", None)
+    if orig is not None:
+        pgerror = getattr(orig, "pgerror", None)
+        if isinstance(pgerror, bytes):
+            return pgerror.decode("utf-8", errors="replace").strip()
+        if isinstance(pgerror, str) and pgerror.strip():
+            return pgerror.strip()
+        return str(orig).strip()
+    return str(exc).strip()
+
+
+def mongo_col():
+    """Abre conexion a mongo y regresa la coleccion donde guardamos extras y notas"""
+    uri = "mongodb://localhost:27017/"
+    bd = "cafeteria_bd"
+    col = "extras_pedidos"
+    try:
+        # Si hay configuracion guardada en secrets la tomamos de ahi
+        cfg=st.secrets.get("mongodb", {})
+        uri = cfg.get("uri", uri)
+        bd=cfg.get("database", bd)
+        col=cfg.get("collection", col)
+    except Exception:
+        pass
+
+    cliente = MongoClient(uri, serverSelectionTimeoutMS=2500)
+    cliente.admin.command("ping")
+    return cliente, cliente[bd][col]
+
+
+def _separar_extras_y_nota(texto: str) -> tuple[list[str], str]:
+    """Separa los extras de la nota cuando vienen juntos en un mismo texto"""
+    raw = str(texto or "").strip()
+    if not raw or raw.lower() in {"none", "null", "nan"}:
+        return [], ""
+
+    notaExtraida = ""
+    extrasLimpios = []
+
+    for tramo in re.split(r"[;|]+", raw):
+        t = tramo.strip()
+        if not t:
+            continue
+        # Detectamos si el pedazo empieza con la palabra nota
+        mNota = re.match(r"^(?:nota|notas)\s*:\s*(.*)$", t, flags=re.IGNORECASE)
+        if mNota:
+            nt = mNota.group(1).strip()
+            if nt and not notaExtraida:
+                notaExtraida = nt
+            continue
+        extrasLimpios.append(t)
+
+    return extrasLimpios, notaExtraida
+
+
+def _parsear_extra_texto(texto_extra: str) -> tuple[str, float] | None:
+    """Saca el nombre del extra y su precio a partir de un texto como extra (+8.00)"""
+    extrasLimpios, _ = _separar_extras_y_nota(texto_extra)
+    if not extrasLimpios:
+        return None
+
+    s = extrasLimpios[0].strip()
+    if not s or re.fullmatch(r"[\$+\-\s]*[0-9]+(?:[.,][0-9]+)?", s):
+        return None
+
+    m = re.match(r"^(.*?)\s*\(\s*\+?\s*\$?\s*([0-9]+(?:[.,][0-9]+)?)\s*\)\s*$", s)
+    if m:
+        nombre = m.group(1).strip()
+        precio = float(m.group(2).replace(",", "."))
+        if nombre and not re.fullmatch(r"[\$+\-\s]*[0-9]+(?:[.,][0-9]+)?", nombre):
+            return nombre, round(precio, 2)
+        return None
+
+    return s, 0.0
+
+def _registrar_extra_en_mapa(mapa: dict[str, dict], nombre: str, precio: float):
+    """Guarda el extra en el diccionario sin repetir y cuidando que no se cuele una nota"""
+    extrasLimpios, _ = _separar_extras_y_nota(nombre)
+    nombreLimpio = (extrasLimpios[0] if extrasLimpios else "").strip()
+    if not nombreLimpio or re.fullmatch(r"[\$+\-\s]*[0-9]+(?:[.,][0-9]+)?", nombreLimpio):
+        return
+
+    precioVal = round(float(precio or 0.0), 2)
+    nombreFmt = nombreLimpio[0].upper() + nombreLimpio[1:] if nombreLimpio.islower() else nombreLimpio
+    precioStr = f"{precioVal:g}" if precioVal % 1 == 0 else f"{precioVal:.2f}"
+    label = f"{nombreFmt} (+${precioStr})"
+
+    # Si ya estaba sin precio y ahora llega con precio actualizamos ese mismo extra
+    for kExist, vExist in list(mapa.items()):
+        if vExist["nombre"].strip().lower() == nombreLimpio.lower():
+            if precioVal > 0 and vExist["precio"] == 0:
+                mapa.pop(kExist)
+                mapa[label] = {"nombre": nombreFmt, "precio": precioVal}
+            return
+
+    mapa[label] = {"nombre": nombreFmt, "precio": precioVal}
+
+
+def _cargar_extras_bd(engine) -> dict[str, dict]:
+    """Revisa mongo, postgres y el csv para armar la lista de extras disponibles"""
+    mapa: dict[str, dict] = {}
+
+    cliente = None
+    try:
+        cliente, col = mongo_col()
+        for doc in col.find({}, {"_id": 0, "detalle_extras_mongo": 1, "extras_detalle": 1, "extras": 1, "unidades": 1}):
+            detStr = doc.get("detalle_extras_mongo")
+            if detStr:
+                exList, _ = _separar_extras_y_nota(str(detStr))
+                for parte in exList:
+                    parsed = _parsear_extra_texto(parte)
+                    if parsed:
+                        _registrar_extra_en_mapa(mapa, parsed[0], parsed[1])
+
+            for ex in doc.get("extras_detalle") or []:
+                if isinstance(ex, dict) and ex.get("nombre"):
+                    _registrar_extra_en_mapa(mapa, str(ex["nombre"]), float(ex.get("precio") or 0.0))
+
+            for exS in doc.get("extras") or []:
+                exList, _ = _separar_extras_y_nota(str(exS))
+                for parte in exList:
+                    parsed = _parsear_extra_texto(parte)
+                    if parsed:
+                        _registrar_extra_en_mapa(mapa, parsed[0], parsed[1])
+
+            for uM in doc.get("unidades") or []:
+                if isinstance(uM, dict):
+                    if uM.get("detalle_extras_mongo"):
+                        exList, _ = _separar_extras_y_nota(str(uM["detalle_extras_mongo"]))
+                        for parte in exList:
+                            parsed = _parsear_extra_texto(parte)
+                            if parsed:
+                                _registrar_extra_en_mapa(mapa, parsed[0], parsed[1])
+                    for ex in uM.get("extras_detalle") or []:
+                        if isinstance(ex, dict) and ex.get("nombre"):
+                            _registrar_extra_en_mapa(mapa, str(ex["nombre"]), float(ex.get("precio") or 0.0))
+    except Exception:
+        pass
+    finally:
+        if cliente is not None:
+            cliente.close()
+
+    try:
+        with engine.connect() as conn:
+            colsExtra = conn.execute(
+                text("""
+                    SELECT table_name, column_name
+                    FROM information_schema.columns
+                    WHERE table_schema = 'public'
+                      AND column_name ILIKE '%detalle_extras%'
+                    ORDER BY table_name, ordinal_position;
+                """)
+            ).fetchall()
+            for tName, cName in colsExtra:
+                vals = conn.execute(
+                    text(f'SELECT DISTINCT "{cName}"::text FROM public."{tName}" WHERE "{cName}" IS NOT NULL LIMIT 500;')
+                ).scalars().all()
+                for val in vals:
+                    exList, _ = _separar_extras_y_nota(str(val))
+                    for parte in exList:
+                        parsed = _parsear_extra_texto(parte)
+                        if parsed:
+                            _registrar_extra_en_mapa(mapa, parsed[0], parsed[1])
+    except Exception:
+        pass
+
+    if rutaCsv.exists():
+        try:
+            dfC = _leer_csv_seguro(rutaCsv)
+            if "detalle_extras_mongo" in dfC.columns:
+                for val in dfC["detalle_extras_mongo"].dropna().unique():
+                    exList, _ = _separar_extras_y_nota(str(val))
+                    for parte in exList:
+                        parsed = _parsear_extra_texto(parte)
+                        if parsed:
+                            _registrar_extra_en_mapa(mapa, parsed[0], parsed[1])
+        except Exception:
+            pass
+
+    if not mapa:
+        return dict(extrasRespaldo)
+    return mapa
