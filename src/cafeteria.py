@@ -2139,8 +2139,11 @@ def _apartado_pos(engine, usuario: dict, extras_menu: dict[str, dict]):
 
 def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
     """Deja revisar tickets hechos, cambiar extras o notas y cancelar ventas"""
+    
+    # obtiene la fecha de hoy para armar el filtro predeterminado
     hoyStr = datetime.now().strftime("%d/%m/%Y")
 
+    # consulta en postgresql todas las ventas registradas por el cajero en sesion
     try:
         dfVentas = _consultar_ventas_cajero(engine, int(usuario["id_empleado"]))
     except Exception as e:
@@ -2152,11 +2155,13 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
         st.info("Aún no tienes ventas registradas con tu sesión actual.")
         return
 
+    # da formato legible a las fechas para filtrar y mostrar en la tabla
     dfVentas = dfVentas.copy()
     dfVentas["fecha_dt"] = pd.to_datetime(dfVentas["fecha_hora"], errors="coerce")
     dfVentas["fecha_solo"] = dfVentas["fecha_dt"].dt.strftime("%d/%m/%Y")
     dfVentas["fecha_str"] = dfVentas["fecha_dt"].dt.strftime("%d/%m/%Y %H:%M")
 
+    # arma la lista de fechas disponibles poniendo hoy y todas al principio
     fechasUnicas = sorted(dfVentas["fecha_solo"].dropna().unique().tolist(), reverse=True)
     opcionesFecha = [f"Hoy: {hoyStr}", "Todas las fechas"] + [f for f in fechasUnicas if f != hoyStr]
 
@@ -2167,12 +2172,14 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
     with hCol2:
         fechaSel = st.selectbox("Fecha:", options=opcionesFecha, key="ventas_fecha_sel")
 
+    # filtra los registros segun la fecha elegida en el selector
     dfFilt = dfVentas.copy()
     if fechaSel.startswith("Hoy: "):
         dfFilt = dfFilt[dfFilt["fecha_solo"] == hoyStr]
     elif fechaSel != "Todas las fechas":
         dfFilt = dfFilt[dfFilt["fecha_solo"] == fechaSel]
 
+    #aplica busqueda por coincidencia de texto en folio o nombre de producto
     qVenta = st.text_input(
         "Buscar por folio o producto:",
         placeholder="Buscar por folio o producto (ej. tkt-0433, Cappuccino, Brownie)...",
@@ -2186,10 +2193,12 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
             | dfFilt["producto"].astype(str).str.lower().str.contains(t, na=False)
         ]
 
+    # calcula los indicadores principales del filtro activo
     nTickets = int(dfFilt["folio"].nunique())
     nProductos = int(dfFilt["cantidad"].sum()) if not dfFilt.empty else 0
     totalRecaudado = float(dfFilt["subtotal_linea"].sum()) if not dfFilt.empty else 0.0
 
+    # muestra las tres tarjetas de resumen (tickets, productos y total recaudado)
     k1, k2, k3 = st.columns(3)
     with k1:
         st.markdown(
@@ -2235,6 +2244,7 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
         st.info(f"No hay ventas registradas para **{fechaSel}**. Cambia a **Todas las fechas** para ver tu historial completo.")
         return
 
+    # agrupa las lineas por folio para mostrar una fila resumida por cada ticket
     resumenFolios = (
         dfFilt.groupby("folio", sort=False, as_index=False)
         .agg(
@@ -2247,6 +2257,7 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
     )
     foliosList = resumenFolios["folio"].tolist()
 
+    # mantiene sincronizado el folio seleccionado entre los botones de fila y el selectbox
     if "ventas_folio_activo" not in st.session_state or st.session_state["ventas_folio_activo"] not in foliosList:
         st.session_state["ventas_folio_activo"] = foliosList[0]
 
@@ -2256,6 +2267,7 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
     st.session_state["ventas_folio_select_widget"] = st.session_state["ventas_folio_activo"]
     folioSel = st.session_state["ventas_folio_activo"]
 
+    # divide la vista en listado de tickets a la izquierda y panel de detalle a la derecha
     colTabla, colDetalle = st.columns([1.88, 1.12], gap="large")
 
     with colTabla:
@@ -2273,6 +2285,7 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
             unsafe_allow_html=True,
         )
 
+        # dibuja cada fila del historial con boton para inspeccionar ese ticket
         for idxR, (_, filaF) in enumerate(resumenFolios.iterrows()):
             fCod = str(filaF["folio"])
             esActiva = fCod == folioSel
@@ -2307,6 +2320,7 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
 
         st.markdown("</div>", unsafe_allow_html=True)
 
+        # controles inferiores para cambiar de folio o activar modo edicion / eliminacion
         cSelF, cAcc1, cAcc2 = st.columns([1.55, 1.05, 1.05])
         with cSelF:
             st.selectbox(
@@ -2326,6 +2340,7 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
                 st.session_state["ventas_modo_accion"] = "eliminar"
                 st.rerun()
 
+    # recupera las lineas sql del ticket seleccionado y busca su documento en mongodb
     folioSel = st.session_state["ventas_folio_activo"]
     dfFolio = dfFilt[dfFilt["folio"] == folioSel].reset_index(drop=True)
     idMongoActual = None
@@ -2339,6 +2354,7 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
     notasGenerales = ""
     extrasGenerales = set()
 
+    # reconstruye extras y notas desde los distintos formatos guardados en mongodb
     if docMongo:
         notasGenerales = str(docMongo.get("notas_extra") or "")
         if docMongo.get("detalle_extras_mongo"):
@@ -2365,6 +2381,8 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
                 if parsed:
                     extrasGenerales.add(parsed[0].strip().lower())
                     _registrar_extra_en_mapa(extras_menu, parsed[0], parsed[1])
+        
+        # extrae los extras y notas individuales cuando el ticket tiene varias unidades
         for uM in docMongo.get("unidades", []):
             if isinstance(uM, dict) and "num_unidad" in uM:
                 numU = int(uM["num_unidad"])
@@ -2388,6 +2406,7 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
                 notasPorUnidad[numU] = notaUVal
                 extrasPorUnidad[numU] = conjU
 
+    # arma la estructura de conceptos para generar el ticket imprimible y descargable
     itemsTicket = []
     for idxR, (_, r) in enumerate(dfFolio.iterrows(), start=1):
         nombresExU = extrasPorUnidad.get(idxR) if idxR in extrasPorUnidad else extrasGenerales
@@ -2422,6 +2441,8 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
     modoAccion = st.session_state.get("ventas_modo_accion", "ver")
 
     with colDetalle:
+        
+        # construye el desglose visual de productos, extras y notas del ticket
         lineasResumenHtml = ""
         for it in itemsTicket:
             exTxt = ", ".join(x["nombre"] for x in it["extras"]) if it["extras"] else "Sin extras"
@@ -2452,6 +2473,7 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
             unsafe_allow_html=True,
         )
 
+        # botones para descargar el comprobante en txt o mandarlo a imprimir
         st.markdown("")
         bDesc, bImp = st.columns(2)
         with bDesc:
@@ -2571,3 +2593,331 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
                 if st.button("Cancelar", type="secondary", use_container_width=True, key=f"canc_del_{folioSel}"):
                     st.session_state["ventas_modo_accion"] = "ver"
                     st.rerun()
+                    
+                    
+def _desglosar_extras_mongo(documento: dict) -> list[dict]:
+    """Acomoda los extras que vienen de mongo en una lista facil de mostrar"""
+    if isinstance(documento.get("extras_detalle"), list) and documento["extras_detalle"]:
+        return documento["extras_detalle"]
+
+    textoHistorico = str(documento.get("detalle_extras_mongo") or "").strip()
+    if not textoHistorico:
+        return []
+
+    exList, _ = _separar_extras_y_nota(textoHistorico)
+    resultado = []
+    for parte in exList:
+        parsed = _parsear_extra_texto(parte)
+        if parsed:
+            resultado.append({"nombre": parsed[0].capitalize(), "precio": parsed[1]})
+    return resultado
+
+
+def _vista_ventas(engine):
+    """Muestra los numeros generales de ventas, graficas y los extras pedidos"""
+    st.subheader("Ventas e Ingresos")
+
+    etiquetasMenu = {
+        "Todos": "Todos los menús",
+        "bebida_caliente": "Café Caliente",
+        "bebida_fria": "Café Frío",
+        "reposteria": "Repostería",
+    }
+    filtro = st.selectbox(
+        "Categoría de menú:",
+        options=list(etiquetasMenu.keys()),
+        format_func=lambda clave: etiquetasMenu[clave],
+        key="ger_filtro_menu_ventas",
+    )
+
+    with engine.connect() as conn:
+        df = pd.read_sql(
+            text("""
+                SELECT
+                    d.id_detalle,
+                    p.id_pedido,
+                    p.folio,
+                    p.fecha_hora,
+                    (e.nombre).primer_nombre || ' ' || (e.nombre).apellidop AS empleado,
+                    d.tipo_menu AS menu,
+                    COALESCE(bc.nombre, bf.nombre, rp.nombre, 'Ítem #' || d.id_item) AS producto,
+                    d.cantidad,
+                    d.subtotal_base,
+                    d.subtotal_extras,
+                    d.subtotal_linea,
+                    d.id_mongo
+                FROM public.detalle_pedido d
+                JOIN public.pedidos p ON d.id_pedido = p.id_pedido
+                JOIN public.empleados e ON p.id_empleado = e.id_empleado
+                LEFT JOIN public.bebidas_calientes bc ON d.tipo_menu = 'bebida_caliente' AND d.id_item = bc.id_bebida_caliente
+                LEFT JOIN public.bebidas_frias bf ON d.tipo_menu = 'bebida_fria' AND d.id_item = bf.id_bebida_fria
+                LEFT JOIN public.reposteria rp ON d.tipo_menu = 'reposteria' AND d.id_item = rp.id_reposteria
+                ORDER BY p.fecha_hora DESC, d.id_detalle DESC;
+            """),
+            conn,
+        )
+
+    if not df.empty and filtro != "Todos":
+        df = df[df["menu"] == filtro]
+
+    ticketsTotales = int(df["id_pedido"].nunique()) if not df.empty else 0
+    extrasTotales = float(df["subtotal_extras"].sum()) if not df.empty else 0.0
+    ingresosTotales = float(df["subtotal_linea"].sum()) if not df.empty else 0.0
+
+    m1, m2, m3 = st.columns(3)
+    with m1:
+        st.markdown(f"""
+            <div class="tarjeta-kpi">
+                <div class="tarjeta-kpi-titulo">Tickets emitidos</div>
+                <div class="tarjeta-kpi-valor">{ticketsTotales}</div>
+            </div>
+        """, unsafe_allow_html=True)
+    with m2:
+        st.markdown(f"""
+            <div class="tarjeta-kpi-matcha">
+                <div class="tarjeta-kpi-titulo">Ingresos por extras</div>
+                <div class="tarjeta-kpi-valor">${extrasTotales:,.2f}</div>
+            </div>
+        """, unsafe_allow_html=True)
+    with m3:
+        st.markdown(f"""
+            <div class="tarjeta-destacada">
+                <div style="font-size:13px;opacity:0.92;margin-bottom:6px;">Ingresos totales</div>
+                <div style="font-size:28px;font-weight:800;">${ingresosTotales:,.2f}</div>
+            </div>
+        """, unsafe_allow_html=True)
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    if df.empty:
+        st.info("Sin registros de ventas.")
+        return
+
+    nombresBonitos = {
+        "bebida_caliente": "Café Caliente",
+        "bebida_fria": "Café Frío",
+        "reposteria": "Repostería",
+    }
+    tablaVisual = df.drop(columns=["id_pedido"]).copy()
+    tablaVisual["menu"] = tablaVisual["menu"].replace(nombresBonitos)
+    tablaVisual["id_mongo"] = tablaVisual["id_mongo"].fillna("Sin extras")
+
+    st.markdown("#### Historial de ventas")
+    st.dataframe(
+        _estilizar_tabla(tablaVisual),
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "id_detalle": st.column_config.NumberColumn("Núm.", format="%d"),
+            "folio": st.column_config.TextColumn("Folio"),
+            "fecha_hora": st.column_config.DatetimeColumn("Fecha y hora", format="DD/MM/YYYY HH:mm"),
+            "empleado": st.column_config.TextColumn("Atendió"),
+            "menu": st.column_config.TextColumn("Categoría"),
+            "producto": st.column_config.TextColumn("Producto"),
+            "cantidad": st.column_config.NumberColumn("Cant.", format="%d"),
+            "subtotal_base": st.column_config.NumberColumn("Base", format="$%.2f"),
+            "subtotal_extras": st.column_config.NumberColumn("Extras", format="$%.2f"),
+            "subtotal_linea": st.column_config.NumberColumn("Total", format="$%.2f"),
+            "id_mongo": st.column_config.TextColumn("Referencia"),
+        },
+    )
+
+    st.markdown("<br>", unsafe_allow_html=True)
+    g1, g2 = st.columns([1.35, 1])
+    with g1:
+        dfProd = tablaVisual.groupby("producto", as_index=False)["subtotal_linea"].sum().sort_values("subtotal_linea", ascending=True)
+        figProd = px.bar(
+            dfProd.tail(12),
+            x="subtotal_linea",
+            y="producto",
+            orientation="h",
+            title="Productos más vendidos",
+            color="subtotal_linea",
+            color_continuous_scale=["#E6B89C", "#C87D55", "#6F4E37"],
+            labels={"subtotal_linea": "Ingresos ($)", "producto": ""},
+        )
+        figProd.update_layout(
+            paper_bgcolor="#FFFDFB",
+            plot_bgcolor="#FFFDFB",
+            coloraxis_showscale=False,
+            margin=dict(t=50, b=20, l=10, r=20),
+        )
+        st.plotly_chart(figProd, use_container_width=True)
+
+    with g2:
+        dfMenu = tablaVisual.groupby("menu", as_index=False)["subtotal_linea"].sum()
+        figMenu = px.pie(
+            dfMenu,
+            names="menu",
+            values="subtotal_linea",
+            title="Participación por menú",
+            hole=0.52,
+            color="menu",
+            color_discrete_map={
+                "Café Caliente": "#6F4E37",
+                "Café Frío": "#C87D55",
+                "Repostería": "#6B8E6E",
+            },
+        )
+        figMenu.update_traces(textposition="inside", textinfo="percent+label")
+        figMenu.update_layout(
+            paper_bgcolor="#FFFDFB",
+            showlegend=False,
+            margin=dict(t=50, b=20, l=20, r=20),
+        )
+        st.plotly_chart(figMenu, use_container_width=True)
+
+    st.markdown("---")
+    st.subheader("Extras y Complementos")
+
+    cliente = None
+    try:
+        cliente, coleccion = mongo_col()
+
+        # Contamos cuantas veces sale cada extra aunque venga en arreglo o en texto separado por barra
+        pipelineExtras = [
+            {
+                "$match": {
+                    "$or": [
+                        {"detalle_extras_mongo": {"$exists": True, "$ne": ""}},
+                        {"extras_detalle": {"$exists": True, "$ne": []}},
+                    ]
+                }
+            },
+            {
+                "$project": {
+                    "items": {
+                        "$cond": [
+                            {"$isArray": "$extras_detalle"},
+                            "$extras_detalle.nombre",
+                            {"$split": ["$detalle_extras_mongo", "|"]},
+                        ]
+                    }
+                }
+            },
+            {"$unwind": "$items"},
+            {"$project": {"extra_limpio": {"$trim": {"input": "$items"}}}},
+            {"$match": {"extra_limpio": {"$ne": ""}}},
+            {
+                "$group": {
+                    "_id": "$extra_limpio",
+                    "veces_pedido": {"$sum": 1},
+                }
+            },
+            {"$sort": {"veces_pedido": -1}},
+        ]
+        datosAgregados = list(coleccion.aggregate(pipelineExtras))
+
+        colRanking, colGrafica = st.columns([1, 1.45], gap="large")
+        with colRanking:
+            st.markdown("#### Complementos más pedidos")
+            if datosAgregados:
+                tablaExtras = pd.DataFrame(datosAgregados).rename(columns={"_id": "extra"})
+                tablaExtras["extra"] = tablaExtras["extra"].str.capitalize()
+                st.dataframe(
+                    _estilizar_tabla(tablaExtras),
+                    use_container_width=True,
+                    hide_index=True,
+                    height=380,
+                    column_config={
+                        "extra": st.column_config.TextColumn("Complemento"),
+                        "veces_pedido": st.column_config.NumberColumn("Pedidos", format="%d"),
+                    },
+                )
+            else:
+                st.info("No hay complementos registrados todavía.")
+
+        with colGrafica:
+            st.markdown("#### Top 10 más solicitados")
+            if datosAgregados:
+                paletaCafeteria = ["#6F4E37", "#C87D55", "#6B8E6E", "#D4A373", "#C97A7E", "#8D6E63"]
+                figExtras = px.bar(
+                    tablaExtras.head(10),
+                    x="extra",
+                    y="veces_pedido",
+                    color="extra",
+                    color_discrete_sequence=paletaCafeteria,
+                    labels={"extra": "", "veces_pedido": "Cantidad de pedidos"},
+                )
+                figExtras.update_layout(
+                    height=380,
+                    paper_bgcolor="#FFFDFB",
+                    plot_bgcolor="#FFFDFB",
+                    showlegend=False,
+                    margin=dict(t=20, b=20, l=10, r=10),
+                )
+                st.plotly_chart(figExtras, use_container_width=True)
+
+        st.markdown("<br>", unsafe_allow_html=True)
+        st.markdown("#### Detalle de extras por ticket")
+
+        idsDisponibles = []
+        vistosRef = set()
+        for rawRef in df["id_mongo"].dropna().tolist():
+            refLimpia = str(rawRef).strip().split("#")[0]
+            if refLimpia and refLimpia not in vistosRef:
+                vistosRef.add(refLimpia)
+                idsDisponibles.append(refLimpia)
+
+        if not idsDisponibles:
+            st.info("No hay tickets con extras registrados en este filtro.")
+        else:
+            idElegido = st.selectbox(
+                "Selecciona la referencia del ticket:",
+                options=idsDisponibles,
+                key="sel_mongo_ventas",
+            )
+            documento = coleccion.find_one(
+                {"id_mongo": idElegido},
+                {
+                    "_id": 0,
+                    "id_mongo": 1,
+                    "folio": 1,
+                    "fecha_hora": 1,
+                    "nombre_producto": 1,
+                    "detalle_extras_mongo": 1,
+                    "extras_detalle": 1,
+                    "notas_extra": 1,
+                    "estado": 1,
+                },
+            )
+            if documento:
+                filasSql = df[df["id_mongo"].fillna("").astype(str).str.startswith(idElegido)]
+                productoMostrar = documento.get("nombre_producto") or (
+                    filasSql["producto"].iloc[0] if not filasSql.empty else "Producto"
+                )
+                listaExtras = _desglosar_extras_mongo(documento)
+
+                docIzq, docDer = st.columns([1, 1.2])
+                with docIzq:
+                    st.markdown(f"""
+                        <div class="caja-documento">
+                            <div class="tarjeta-kpi-titulo">Resumen del pedido</div>
+                            <div class="dato-item"><strong>Referencia:</strong> {idElegido}</div>
+                            <div class="dato-item"><strong>Folio de ticket:</strong> {documento.get("folio", "Sin folio")}</div>
+                            <div class="dato-item"><strong>Fecha y hora:</strong> {documento.get("fecha_hora", "Sin fecha")}</div>
+                            <div class="dato-item"><strong>Producto:</strong> {productoMostrar}</div>
+                            <div class="dato-item"><strong>Notas del cliente:</strong> {documento.get("notas_extra") or "Sin notas"}</div>
+                        </div>
+                    """, unsafe_allow_html=True)
+                with docDer:
+                    if listaExtras:
+                        dfDetalleDoc = pd.DataFrame(listaExtras)
+                        st.dataframe(
+                            _estilizar_tabla(dfDetalleDoc),
+                            use_container_width=True,
+                            hide_index=True,
+                            column_config={
+                                "nombre": st.column_config.TextColumn("Extra incluido"),
+                                "precio": st.column_config.NumberColumn("Precio", format="$%.2f"),
+                            },
+                        )
+                    else:
+                        st.info("Este pedido solo registró notas, sin extras adicionales.")
+            else:
+                st.warning("No se encontró el detalle de este ticket.")
+
+    except Exception as exc:
+        st.error(f"Error al consultar complementos: {exc}")
+    finally:
+        if cliente is not None:
+            cliente.close()
