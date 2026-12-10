@@ -15,7 +15,7 @@ import streamlit.components.v1 as components
 # Rutas principales de la cafeteria
 rutaLogo = Path(__file__).resolve().parent.parent / "data" / "logo.jpeg"
 carpetaMenuImg = Path(__file__).resolve().parent.parent / "data" / "menu"
-rutaCsv = Path(__file__).resolve().parent.parent / "data" / "dataset_cafeteria.csv"
+rutaCsv=Path(__file__).resolve().parent.parent / "data" / "dataset_cafeteria.csv"
 
 #colores y estilos visuales de la pantalla
 estiloCafe = """
@@ -644,7 +644,7 @@ pillLabels = {
     "reposteria": "Repostería",
 }
 
-tablaPorMenu = {
+tablaPorMenu={
     "bebida_caliente": "bebidas_calientes",
     "bebida_fria": "bebidas_frias",
     "reposteria": "reposteria",
@@ -722,26 +722,26 @@ def mongo_col():
     except Exception:
         pass
 
-    cliente = MongoClient(uri, serverSelectionTimeoutMS=2500)
+    cliente=MongoClient(uri, serverSelectionTimeoutMS=2500)
     cliente.admin.command("ping")
     return cliente, cliente[bd][col]
 
 
 def _separar_extras_y_nota(texto: str) -> tuple[list[str], str]:
     """Separa los extras de la nota cuando vienen juntos en un mismo texto"""
-    raw = str(texto or "").strip()
+    raw=str(texto or "").strip()
     if not raw or raw.lower() in {"none", "null", "nan"}:
         return [], ""
 
     notaExtraida = ""
-    extrasLimpios = []
+    extrasLimpios=[]
 
     for tramo in re.split(r"[;|]+", raw):
         t=tramo.strip()
         if not t:
             continue
         # Detectamos si el pedazo empieza con la palabra nota
-        mNota = re.match(r"^(?:nota|notas)\s*:\s*(.*)$", t, flags=re.IGNORECASE)
+        mNota=re.match(r"^(?:nota|notas)\s*:\s*(.*)$", t, flags=re.IGNORECASE)
         if mNota:
             nt = mNota.group(1).strip()
             if nt and not notaExtraida:
@@ -758,14 +758,14 @@ def _parsear_extra_texto(texto_extra: str) -> tuple[str, float] | None:
     if not extrasLimpios:
         return None
 
-    s = extrasLimpios[0].strip()
+    s=extrasLimpios[0].strip()
     if not s or re.fullmatch(r"[\$+\-\s]*[0-9]+(?:[.,][0-9]+)?", s):
         return None
 
-    m = re.match(r"^(.*?)\s*\(\s*\+?\s*\$?\s*([0-9]+(?:[.,][0-9]+)?)\s*\)\s*$", s)
+    m=re.match(r"^(.*?)\s*\(\s*\+?\s*\$?\s*([0-9]+(?:[.,][0-9]+)?)\s*\)\s*$", s)
     if m:
         nombre = m.group(1).strip()
-        precio = float(m.group(2).replace(",", "."))
+        precio=float(m.group(2).replace(",", "."))
         if nombre and not re.fullmatch(r"[\$+\-\s]*[0-9]+(?:[.,][0-9]+)?", nombre):
             return nombre, round(precio, 2)
         return None
@@ -789,7 +789,7 @@ def _registrar_extra_en_mapa(mapa: dict[str, dict], nombre: str, precio: float):
         if vExist["nombre"].strip().lower() == nombreLimpio.lower():
             if precioVal > 0 and vExist["precio"] == 0:
                 mapa.pop(kExist)
-                mapa[label] = {"nombre": nombreFmt, "precio": precioVal}
+                mapa[label]={"nombre": nombreFmt, "precio": precioVal}
             return
 
     mapa[label] = {"nombre": nombreFmt, "precio": precioVal}
@@ -936,9 +936,9 @@ def _imagen_html(ruta_str: str | None, alto: int = 185) -> str:
             "color:#6D4C41;font-size:13px;'>Sin imagen</div>"
         )
 
-    ext = rutaImg.suffix.lower().lstrip(".")
-    mime = "jpeg" if ext in {"jpg", "jpeg"} else ext
-    b64 = base64.b64encode(rutaImg.read_bytes()).decode("ascii")
+    ext=rutaImg.suffix.lower().lstrip(".")
+    mime="jpeg" if ext in {"jpg", "jpeg"} else ext
+    b64=base64.b64encode(rutaImg.read_bytes()).decode("ascii")
     return f'<img src="data:image/{mime};base64,{b64}" style="{estiloImg}" alt="{rutaImg.stem}"/>'
 
 
@@ -971,7 +971,7 @@ def _siguiente_id_y_clave_producto(engine, categoria: str) -> tuple[int, str]:
         idDb = conn.execute(text(f"SELECT COALESCE(MAX({colId}), 0) FROM {tabla};")).scalar_one()
         maxId = int(idDb or 0)
 
-        clavesDb = conn.execute(text(f"SELECT clave FROM {tabla} WHERE clave IS NOT NULL;")).scalars().all()
+        clavesDb=conn.execute(text(f"SELECT clave FROM {tabla} WHERE clave IS NOT NULL;")).scalars().all()
         for cl in clavesDb:
             m = re.search(r"(\d+)$", str(cl).strip())
             if m:
@@ -1063,8 +1063,8 @@ def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, un
         return
 
     try:
-        dfCsv = _leer_csv_seguro(rutaCsv)
-        columnas = list(dfCsv.columns)
+        dfCsv= _leer_csv_seguro(rutaCsv)
+        columnas=list(dfCsv.columns)
 
         with engine.connect() as conn:
             emp = conn.execute(
@@ -1092,7 +1092,7 @@ def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, un
 
             nuevasFilas = []
             for idxU, u in enumerate(unidades, start=1):
-                menu = u["menu"]
+                menu=u["menu"]
                 idItem = int(u["id_item"])
                 prodMeta = {}
 
@@ -1490,9 +1490,9 @@ def _cobrar_unidades(engine, usuario: dict, unidades: list[dict]) -> dict:
             idPedido = int(resPed.scalar_one())
 
             for idxU, u in enumerate(unidades, start=1):
-                precio = float(u["precio"])
-                exUnit = round(sum(float(x["precio"]) for x in u.get("extras", [])), 2)
-                subLin = round(precio + exUnit, 2)
+                precio=float(u["precio"])
+                exUnit=round(sum(float(x["precio"]) for x in u.get("extras", [])), 2)
+                subLin=round(precio + exUnit, 2)
                 refMongoU = f"{idMongo}#{idxU}" if len(unidades) > 1 else idMongo
 
                 conn.execute(
@@ -1597,10 +1597,10 @@ def _obtener_doc_mongo(id_mongo: str | None, folio: str) -> dict:
     if not id_mongo and not folio:
         return {}
     baseMongo = id_mongo.split("#")[0] if id_mongo else None
-    cliente = None
+    cliente=None
     try:
         cliente, col = mongo_col()
-        doc = None
+        doc=None
         if baseMongo:
             doc = col.find_one({"id_mongo": baseMongo}, {"_id": 0})
         if not doc and folio:
@@ -1611,3 +1611,184 @@ def _obtener_doc_mongo(id_mongo: str | None, folio: str) -> dict:
     finally:
         if cliente is not None:
             cliente.close()
+
+
+def _actualizar_venta_cajero_unidades(
+    engine,
+    usuario: dict,
+    folio: str,
+    id_mongo: str | None,
+    df_folio: pd.DataFrame,
+    ediciones_por_fila: list[dict],
+) -> str:
+    """Guarda los cambios de extras y notas en mongo, en las tablas y en el csv"""
+    baseMongo = id_mongo.split("#")[0] if id_mongo else _siguiente_id_mongo(engine)
+    totalFilas = len(df_folio)
+
+    unidadesMongo = []
+    for idxU, (_, row) in enumerate(df_folio.iterrows(), start=1):
+        ed = ediciones_por_fila[idxU - 1]
+        notaLimpia = (ed.get("notas") or "").strip()
+        exParts = [f"{ex['nombre'].lower()} (+{float(ex['precio']):.2f})" for ex in ed["extras_objs"]]
+        if notaLimpia:
+            exParts.append(f"nota: {notaLimpia}")
+        unidadesMongo.append({
+            "num_unidad": idxU,
+            "tipo_menu": str(row["tipo_menu"]),
+            "id_item": int(row["id_item"]),
+            "nombre_producto": str(row["producto"]),
+            "precio_base": float(row["precio_base_unitario"]),
+            "extras_detalle": ed["extras_objs"],
+            "notas_extra": notaLimpia,
+            "detalle_extras_mongo": "|".join(exParts) if exParts else None,
+        })
+
+    cliente, col = mongo_col()
+    try:
+        col.update_one(
+            {"$or": [{"id_mongo": baseMongo}, {"folio": folio}]},
+            {
+                "$set": {
+                    "id_mongo": baseMongo,
+                    "folio": folio,
+                    "id_empleado": int(usuario["id_empleado"]),
+                    "atendio": usuario["nombre"],
+                    "unidades": unidadesMongo,
+                    "extras_detalle": ediciones_por_fila[0]["extras_objs"] if ediciones_por_fila else [],
+                    "notas_extra": (ediciones_por_fila[0].get("notas") or "").strip() if ediciones_por_fila else "",
+                    "detalle_extras_mongo": unidadesMongo[0]["detalle_extras_mongo"] if unidadesMongo else None,
+                    "estado": "pagado",
+                    "actualizado_en": datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+                }
+            },
+            upsert=True,
+        )
+    finally:
+        cliente.close()
+
+    totalBase = 0.0
+    totalExtras = 0.0
+    with engine.begin() as conn:
+        for idxU, (_, row) in enumerate(df_folio.iterrows(), start=1):
+            ed = ediciones_por_fila[idxU - 1]
+            idDet = int(row["id_detalle"])
+            cant = int(row["cantidad"])
+            exUnit = round(sum(float(x["precio"]) for x in ed["extras_objs"]), 2)
+            subB = round(float(row["subtotal_base"]), 2)
+            subE = round(exUnit * cant, 2)
+            subL = round(subB + subE, 2)
+            refMongoU = f"{baseMongo}#{idxU}" if totalFilas > 1 else baseMongo
+
+            totalBase = round(totalBase + subB, 2)
+            totalExtras = round(totalExtras + subE, 2)
+
+            conn.execute(
+                text("""
+                    UPDATE public.detalle_pedido
+                    SET
+                        costo_extras_unitario = :ex_u,
+                        subtotal_extras = :sub_e,
+                        subtotal_linea = :sub_l,
+                        id_mongo = :id_m
+                    WHERE id_detalle = :id_det;
+                """),
+                {
+                    "ex_u": exUnit,
+                    "sub_e": subE,
+                    "sub_l": subL,
+                    "id_m": refMongoU,
+                    "id_det": idDet,
+                },
+            )
+
+        conn.execute(
+            text("""
+                UPDATE public.pedidos
+                SET
+                    total_base = :t_b,
+                    total_extras = :t_e,
+                    total_final = :t_f
+                WHERE folio = :folio;
+            """),
+            {
+                "t_b": totalBase,
+                "t_e": totalExtras,
+                "t_f": round(totalBase + totalExtras, 2),
+                "folio": folio,
+            },
+        )
+
+    _sincronizar_csv_edicion_unidades(folio, baseMongo, ediciones_por_fila)
+    return baseMongo
+
+
+def _eliminar_venta_completa(engine, folio: str, df_folio: pd.DataFrame, id_mongo: str | None):
+    """Regresa las piezas al inventario y borra la venta en todos lados"""
+    with engine.begin() as conn:
+        for _, row in df_folio.iterrows():
+            menu = str(row["tipo_menu"])
+            idItem = int(row["id_item"])
+            cant = int(row["cantidad"])
+
+            if menu == "bebida_caliente":
+                conn.execute(
+                    text("UPDATE public.bebidas_calientes SET stock_unidades = stock_unidades + :cant WHERE id_bebida_caliente = :id;"),
+                    {"cant": cant, "id": idItem},
+                )
+            elif menu == "bebida_fria":
+                conn.execute(
+                    text("UPDATE public.bebidas_frias SET stock_unidades = stock_unidades + :cant WHERE id_bebida_fria = :id;"),
+                    {"cant": cant, "id": idItem},
+                )
+            elif menu == "reposteria":
+                conn.execute(
+                    text("UPDATE public.reposteria SET stock_unidades = stock_unidades + :cant WHERE id_reposteria = :id;"),
+                    {"cant": cant, "id": idItem},
+                )
+
+        conn.execute(
+            text("DELETE FROM public.pedidos WHERE folio = :folio;"),
+            {"folio": folio},
+        )
+
+    baseMongo = id_mongo.split("#")[0] if id_mongo else None
+    cliente = None
+    try:
+        cliente, col = mongo_col()
+        if baseMongo:
+            col.delete_many({"$or": [{"id_mongo": baseMongo}, {"folio": folio}]})
+        else:
+            col.delete_many({"folio": folio})
+    except Exception:
+        pass
+    finally:
+        if cliente is not None:
+            cliente.close()
+
+    _sincronizar_csv_baja(folio)
+
+
+def _agregar_unidades(prod: pd.Series, cantidad: int):
+    """Suma las unidades elegidas a la orden actual si alcanza el stock"""
+    menu = str(prod["tipo_menu"])
+    idItem = int(prod["id_item"])
+    stock = int(prod["stock_unidades"])
+    yaEnOrden = sum(
+        1 for u in st.session_state["carrito_unidades"]
+        if u["menu"] == menu and int(u["id_item"]) == idItem
+    )
+    if yaEnOrden + int(cantidad) > stock:
+        return False, f"Stock insuficiente para {prod['nombre']} (disponible: {stock}, en orden: {yaEnOrden})."
+
+    for _ in range(int(cantidad)):
+        st.session_state["carrito_unidades"].append({
+            "uid": uuid.uuid4().hex[:8],
+            "menu": menu,
+            "id_item": idItem,
+            "clave": str(prod["clave"]),
+            "producto": str(prod["nombre"]),
+            "precio": float(prod["precio_base"]),
+            "extras_keys": [],
+            "notas": "",
+        })
+    return True, ""
