@@ -1386,14 +1386,17 @@ def _boton_imprimir_ticket(ticket_texto: str, key_sufijo: str):
     )
 
 
+
 def _cobrar_unidades(engine, usuario: dict, unidades: list[dict]) -> dict:
     """Registra la venta, descuenta existencias, guarda extras y actualiza el csv"""
     folio = _siguiente_folio(engine)
     fecha = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
     idEmpleado = int(usuario["id_empleado"])
 
+
     cliente, col = mongo_col()
     idMongo = _siguiente_id_mongo(engine)
+
 
     try:
         unidadesDoc = []
@@ -1468,6 +1471,7 @@ def _cobrar_unidades(engine, usuario: dict, unidades: list[dict]) -> dict:
                         {"id": idItem},
                     )
 
+
                 totalBase = round(totalBase + precio, 2)
                 totalExtras = round(totalExtras + exUnit, 2)
 
@@ -1480,11 +1484,11 @@ def _cobrar_unidades(engine, usuario: dict, unidades: list[dict]) -> dict:
                     RETURNING id_pedido;
                 """),
                 {
-                    "folio": folio,
-                    "id_emp": idEmpleado,
-                    "t_base": totalBase,
-                    "t_ex": totalExtras,
-                    "t_fin": totalFinal,
+                    "folio":folio,
+                    "id_emp":idEmpleado,
+                    "t_base":totalBase,
+                    "t_ex":totalExtras,
+                    "t_fin":totalFinal,
                 },
             )
             idPedido = int(resPed.scalar_one())
@@ -1536,26 +1540,26 @@ def _cobrar_unidades(engine, usuario: dict, unidades: list[dict]) -> dict:
 
     itemsTicket = [
         {
-            "producto": u["producto"],
-            "menu": u["menu"],
+            "producto":u["producto"],
+            "menu":u["menu"],
             "cantidad": 1,
-            "precio": float(u["precio"]),
-            "extras": u.get("extras", []),
-            "notas": (u.get("notas") or "").strip() or "Ninguna",
+            "precio":float(u["precio"]),
+            "extras":u.get("extras", []),
+            "notas":(u.get("notas") or "").strip() or "Ninguna",
         }
         for u in unidades
     ]
 
     return {
-        "folio": folio,
-        "fecha": fecha,
-        "empleado": usuario["nombre"],
-        "id_empleado": idEmpleado,
-        "items": itemsTicket,
-        "base": totalBase,
-        "extra_total": totalExtras,
-        "total": totalFinal,
-        "id_mongo": idMongo,
+        "folio":folio,
+        "fecha":fecha,
+        "empleado":usuario["nombre"],
+        "id_empleado":idEmpleado,
+        "items":itemsTicket,
+        "base":totalBase,
+        "extra_total":totalExtras,
+        "total":totalFinal,
+        "id_mongo":idMongo,
     }
 
 
@@ -1611,7 +1615,7 @@ def _obtener_doc_mongo(id_mongo: str | None, folio: str) -> dict:
     finally:
         if cliente is not None:
             cliente.close()
-
+            
 
 def _actualizar_venta_cajero_unidades(
     engine,
@@ -1792,3 +1796,299 @@ def _agregar_unidades(prod: pd.Series, cantidad: int):
             "notas": "",
         })
     return True, ""
+
+
+def _apartado_pos(engine, usuario: dict, extras_menu: dict[str, dict]):
+    """Muestra el catalogo para armar pedidos, poner extras o notas y cobrar"""
+    if "carrito_unidades" not in st.session_state:
+        st.session_state["carrito_unidades"] = []
+    if "ticket_recien_cobrado" not in st.session_state:
+        st.session_state["ticket_recien_cobrado"] = None
+
+    colGrid, colOrder = st.columns([2.15, 1.2], gap="large")
+
+    with colGrid:
+        fCol1, fCol2 = st.columns([1.3, 1])
+        with fCol1:
+            filtroCat = st.selectbox(
+                "Catálogo:",
+                options=["todos", "bebida_caliente", "bebida_fria", "reposteria"],
+                format_func=lambda k: "Todos los productos" if k == "todos" else menuLabels[k],
+                key="pos_filtro_cat",
+            )
+        with fCol2:
+            buscar = st.text_input("Buscar producto:", placeholder="Latte, Frappe, Croissant...", key="pos_buscar_txt")
+
+        dfCat = _catalogo_general(engine, filtroCat)
+        if buscar and buscar.strip():
+            termino = buscar.strip().lower()
+            dfCat = dfCat[
+                dfCat["nombre"].astype(str).str.lower().str.contains(termino, na=False)
+                | dfCat["clave"].astype(str).str.lower().str.contains(termino, na=False)
+            ]
+
+        if dfCat.empty:
+            st.info("No se encontraron productos con ese filtro.")
+            return
+
+        dfCat = dfCat.reset_index(drop=True)
+        dfCat["uid"] = dfCat.apply(lambda r: f"{r['tipo_menu']}_{int(r['id_item'])}", axis=1)
+
+        colsPorFila = 3
+        for inicio in range(0, len(dfCat), colsPorFila):
+            filaDf = dfCat.iloc[inicio : inicio + colsPorFila]
+            cols = st.columns(colsPorFila)
+            for idx, (_, prod) in enumerate(filaDf.iterrows()):
+                with cols[idx]:
+                    uidP = prod["uid"]
+                    stockP = int(prod["stock_unidades"])
+                    imgPath = _buscar_imagen_producto(
+                        str(prod["tipo_menu"]),
+                        prod.get("clave"),
+                        int(prod["id_item"]),
+                    )
+                    st.markdown(
+                        _imagen_html(str(imgPath) if imgPath else None, alto=185),
+                        unsafe_allow_html=True,
+                    )
+
+                    st.markdown(
+                        f"""
+                        <div class="card-prod-meta">
+                            <span class="pill-cat">{pillLabels[prod['tipo_menu']]}</span>
+                            <p class="card-prod-titulo">{prod['nombre']}</p>
+                            <div class="card-prod-subfila">
+                                <p class="card-prod-precio">${float(prod['precio_base']):,.2f}</p>
+                                <p class="card-prod-stock">Stock: {stockP}</p>
+                            </div>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
+                    cCant, cAdd = st.columns([1.05, 1.55])
+                    with cCant:
+                        cantSel = st.number_input(
+                            "Cant.",
+                            min_value=1,
+                            max_value=max(1, stockP),
+                            value=1,
+                            step=1,
+                            disabled=(stockP <= 0),
+                            label_visibility="collapsed",
+                            key=f"cant_{uidP}",
+                        )
+                    with cAdd:
+                        if st.button(
+                            "Agregar",
+                            key=f"add_{uidP}",
+                            type="primary",
+                            use_container_width=True,
+                            disabled=(stockP <= 0),
+                        ):
+                            ok, msg = _agregar_unidades(prod, int(cantSel))
+                            if not ok:
+                                st.warning(msg)
+                            else:
+                                st.rerun()
+
+    with colOrder:
+        carrito = st.session_state["carrito_unidades"]
+        st.markdown(
+            f"""
+            <div class="orden-header">
+                <span class="orden-titulo">Orden Actual</span>
+                <span class="orden-badge">{len(carrito)} {"unidad" if len(carrito) == 1 else "unidades"}</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        if carrito:
+            gruposOrden = []
+            indicesPorGrupo = {}
+            for idxU, uni in enumerate(carrito):
+                claveG = (uni["menu"], int(uni["id_item"]))
+                if claveG not in indicesPorGrupo:
+                    indicesPorGrupo[claveG] = []
+                    gruposOrden.append(claveG)
+                indicesPorGrupo[claveG].append(idxU)
+
+            subBaseTotal = 0.0
+            subExtrasTotal = 0.0
+
+            for gIdx, claveG in enumerate(gruposOrden):
+                idxsU = indicesPorGrupo[claveG]
+                cantG = len(idxsU)
+                muestra = carrito[idxsU[0]]
+                precioU = float(muestra["precio"])
+
+                exGrupo = 0.0
+                for iU in idxsU:
+                    exUObjs = [extras_menu[k] for k in carrito[iU].get("extras_keys", []) if k in extras_menu]
+                    exGrupo = round(exGrupo + sum(float(x["precio"]) for x in exUObjs), 2)
+
+                baseG = round(precioU * cantG, 2)
+                totG = round(baseG + exGrupo, 2)
+                subBaseTotal = round(subBaseTotal + baseG, 2)
+                subExtrasTotal = round(subExtrasTotal + exGrupo, 2)
+
+                etiquetaCant = f"{cantG}x " if cantG > 1 else ""
+                cTit, cMin, cPls, cDel = st.columns([3.5, 0.85, 0.85, 0.85])
+                with cTit:
+                    st.markdown(
+                        f'<div class="item-orden-titulo">{etiquetaCant}{muestra["producto"]} '
+                        f'<span class="item-orden-monto">— ${totG:,.2f}</span></div>',
+                        unsafe_allow_html=True,
+                    )
+                with cMin:
+                    if st.button("−", key=f"g_min_{gIdx}_{claveG[0]}_{claveG[1]}", help="Quitar 1 unidad"):
+                        carrito.pop(idxsU[-1])
+                        st.rerun()
+                with cPls:
+                    if st.button("+", key=f"g_pls_{gIdx}_{claveG[0]}_{claveG[1]}", help="Agregar 1 unidad más"):
+                        filaMatch = dfCat[
+                            (dfCat["tipo_menu"] == claveG[0]) & (dfCat["id_item"] == claveG[1])
+                        ]
+                        stockLim = int(filaMatch["stock_unidades"].iloc[0]) if not filaMatch.empty else 999
+                        if cantG + 1 > stockLim:
+                            st.warning("Sin stock suficiente.")
+                        else:
+                            carrito.append({
+                                "uid": uuid.uuid4().hex[:8],
+                                "menu": muestra["menu"],
+                                "id_item": int(muestra["id_item"]),
+                                "clave": muestra["clave"],
+                                "producto": muestra["producto"],
+                                "precio": precioU,
+                                "extras_keys": [],
+                                "notas": "",
+                            })
+                            st.rerun()
+                with cDel:
+                    if st.button("✕", key=f"g_del_{gIdx}_{claveG[0]}_{claveG[1]}", help="Quitar todas estas unidades"):
+                        for iU in sorted(idxsU, reverse=True):
+                            carrito.pop(iU)
+                        st.rerun()
+
+                # Si pidieron dos o mas del mismo abrimos cada pieza aparte para ponerles extras distintos
+                if cantG >= 2:
+                    st.markdown(
+                        '<div class="item-orden-sub">2+ unidades detectadas · Personaliza cada unidad por separado</div>',
+                        unsafe_allow_html=True,
+                    )
+                    for nU, iU in enumerate(idxsU, start=1):
+                        uniObj = carrito[iU]
+                        uidU = uniObj["uid"]
+                        exULista = [extras_menu[k]["nombre"] for k in uniObj.get("extras_keys", []) if k in extras_menu]
+                        resumenU = ", ".join(exULista) if exULista else "Sin extras"
+                        if uniObj.get("notas", "").strip():
+                            resumenU += f" · Nota: {uniObj['notas'].strip()}"
+
+                        with st.expander(f"Unidad #{nU}: {resumenU}"):
+                            nuevasEx = st.multiselect(
+                                f"Extras unidad #{nU}:",
+                                options=list(extras_menu.keys()),
+                                default=[k for k in uniObj.get("extras_keys", []) if k in extras_menu],
+                                key=f"ex_u_{uidU}",
+                            )
+                            nuevaNt = st.text_input(
+                                f"Nota unidad #{nU}:",
+                                value=uniObj.get("notas", ""),
+                                placeholder="Ej. Sin azúcar, extra caliente",
+                                key=f"nt_u_{uidU}",
+                            )
+                            uniObj["extras_keys"] = nuevasEx
+                            uniObj["notas"] = nuevaNt
+                else:
+                    uniObj = carrito[idxsU[0]]
+                    uidU = uniObj["uid"]
+                    exSLista = [extras_menu[k]["nombre"] for k in uniObj.get("extras_keys", []) if k in extras_menu]
+                    resumenS = ", ".join(exSLista) if exSLista else "Sin extras"
+                    if uniObj.get("notas", "").strip():
+                        resumenS += f" · Nota: {uniObj['notas'].strip()}"
+
+                    with st.expander(f"Extras / notas · {resumenS}"):
+                        nuevasEx = st.multiselect(
+                            "Extras y leches:",
+                            options=list(extras_menu.keys()),
+                            default=[k for k in uniObj.get("extras_keys", []) if k in extras_menu],
+                            key=f"ex_s_{uidU}",
+                        )
+                        nuevaNt = st.text_input(
+                            "Nota de preparación:",
+                            value=uniObj.get("notas", ""),
+                            placeholder="Ej. Sin azúcar, extra caliente",
+                            key=f"nt_s_{uidU}",
+                        )
+                        uniObj["extras_keys"] = nuevasEx
+                        uniObj["notas"] = nuevaNt
+
+                st.divider()
+
+            totalPagar = round(subBaseTotal + subExtrasTotal, 2)
+            st.markdown(
+                f"""
+                <div class="fila-resumen"><span>Subtotal Base</span><span>${subBaseTotal:,.2f}</span></div>
+                <div class="fila-resumen"><span>Subtotal Extras</span><span>${subExtrasTotal:,.2f}</span></div>
+                <div class="fila-total"><span>TOTAL</span><span>${totalPagar:,.2f}</span></div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            cCobrar, cLimpiar = st.columns([2.2, 1])
+            with cCobrar:
+                cobrarBtn = st.button("Cobrar y Emitir Ticket", type="primary", use_container_width=True, key="btn_cobrar_pos")
+            with cLimpiar:
+                if st.button("Vaciar", type="secondary", use_container_width=True, key="btn_vaciar_pos"):
+                    st.session_state["carrito_unidades"] = []
+                    st.rerun()
+
+            if cobrarBtn:
+                unidadesListas = []
+                for u in carrito:
+                    exObjs = [extras_menu[k] for k in u.get("extras_keys", []) if k in extras_menu]
+                    unidadesListas.append({
+                        "menu": u["menu"],
+                        "id_item": int(u["id_item"]),
+                        "clave": u["clave"],
+                        "producto": u["producto"],
+                        "precio": float(u["precio"]),
+                        "extras": exObjs,
+                        "notas": (u.get("notas") or "").strip(),
+                    })
+                try:
+                    res = _cobrar_unidades(engine, usuario, unidadesListas)
+                    st.session_state["ticket_recien_cobrado"] = {
+                        "folio": res["folio"],
+                        "texto": _ticket(res),
+                    }
+                    st.session_state["carrito_unidades"] = []
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Error al cobrar: {error_pg(e)}")
+
+        elif st.session_state.get("ticket_recien_cobrado"):
+            tInfo = st.session_state["ticket_recien_cobrado"]
+            st.success(f"Venta concluida · Folio {tInfo['folio']}")
+            st.markdown("#### Ticket Generado")
+            st.code(tInfo["texto"], language="text")
+
+            bDl, bImp = st.columns(2)
+            with bDl:
+                st.download_button(
+                    "Descargar (.txt)",
+                    data=tInfo["texto"].encode("utf-8"),
+                    file_name=f"{tInfo['folio']}.txt",
+                    mime="text/plain",
+                    use_container_width=True,
+                )
+            with bImp:
+                _boton_imprimir_ticket(tInfo["texto"], f"pos_{tInfo['folio']}")
+
+            if st.button("Nueva venta", type="primary", use_container_width=True, key="btn_nueva_venta_pos"):
+                st.session_state["ticket_recien_cobrado"] = None
+                st.rerun()
+        else:
+            st.info("Selecciona cantidad y presiona **Agregar** en cualquier producto.")
+
