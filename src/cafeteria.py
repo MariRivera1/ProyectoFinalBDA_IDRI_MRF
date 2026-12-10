@@ -542,6 +542,7 @@ estiloCafe = """
     color: #A65E3E;
 }
 
+
 .nombre-ficha {
     font-size: 16px;
     font-weight: 700;
@@ -698,7 +699,7 @@ def error_pg(exc: Exception) -> str:
     """Saca el mensaje directo del error cuando algo falla en la base de datos"""
     orig = getattr(exc, "orig", None)
     if orig is not None:
-        pgerror = getattr(orig, "pgerror", None)
+        pgerror=getattr(orig, "pgerror", None)
         if isinstance(pgerror, bytes):
             return pgerror.decode("utf-8", errors="replace").strip()
         if isinstance(pgerror, str) and pgerror.strip():
@@ -711,7 +712,7 @@ def mongo_col():
     """Abre conexion a mongo y regresa la coleccion donde guardamos extras y notas"""
     uri = "mongodb://localhost:27017/"
     bd = "cafeteria_bd"
-    col = "extras_pedidos"
+    col="extras_pedidos"
     try:
         # Si hay configuracion guardada en secrets la tomamos de ahi
         cfg=st.secrets.get("mongodb", {})
@@ -736,7 +737,7 @@ def _separar_extras_y_nota(texto: str) -> tuple[list[str], str]:
     extrasLimpios = []
 
     for tramo in re.split(r"[;|]+", raw):
-        t = tramo.strip()
+        t=tramo.strip()
         if not t:
             continue
         # Detectamos si el pedazo empieza con la palabra nota
@@ -774,11 +775,11 @@ def _parsear_extra_texto(texto_extra: str) -> tuple[str, float] | None:
 def _registrar_extra_en_mapa(mapa: dict[str, dict], nombre: str, precio: float):
     """Guarda el extra en el diccionario sin repetir y cuidando que no se cuele una nota"""
     extrasLimpios, _ = _separar_extras_y_nota(nombre)
-    nombreLimpio = (extrasLimpios[0] if extrasLimpios else "").strip()
+    nombreLimpio=(extrasLimpios[0] if extrasLimpios else "").strip()
     if not nombreLimpio or re.fullmatch(r"[\$+\-\s]*[0-9]+(?:[.,][0-9]+)?", nombreLimpio):
         return
 
-    precioVal = round(float(precio or 0.0), 2)
+    precioVal=round(float(precio or 0.0), 2)
     nombreFmt = nombreLimpio[0].upper() + nombreLimpio[1:] if nombreLimpio.islower() else nombreLimpio
     precioStr = f"{precioVal:g}" if precioVal % 1 == 0 else f"{precioVal:.2f}"
     label = f"{nombreFmt} (+${precioStr})"
@@ -840,7 +841,7 @@ def _cargar_extras_bd(engine) -> dict[str, dict]:
 
     try:
         with engine.connect() as conn:
-            colsExtra = conn.execute(
+            colsExtra=conn.execute(
                 text("""
                     SELECT table_name, column_name
                     FROM information_schema.columns
@@ -850,7 +851,7 @@ def _cargar_extras_bd(engine) -> dict[str, dict]:
                 """)
             ).fetchall()
             for tName, cName in colsExtra:
-                vals = conn.execute(
+                vals=conn.execute(
                     text(f'SELECT DISTINCT "{cName}"::text FROM public."{tName}" WHERE "{cName}" IS NOT NULL LIMIT 500;')
                 ).scalars().all()
                 for val in vals:
@@ -879,7 +880,6 @@ def _cargar_extras_bd(engine) -> dict[str, dict]:
         return dict(extrasRespaldo)
     return mapa
 
-
 def _buscar_imagen_producto(menu: str, clave: str | None, id_item: int) -> Path | None:
     """Busca la foto del producto en la carpeta del menu y si no hay usa el logo"""
     exts = [".jpg", ".jpeg", ".png", ".webp"]
@@ -892,7 +892,6 @@ def _buscar_imagen_producto(menu: str, clave: str | None, id_item: int) -> Path 
             bases.extend([cStr, cStr.lower(), cStr.replace("-", "_")])
 
         bases.extend([f"{menu}_{id_item}", str(id_item)])
-
         for base in bases:
             for ext in exts:
                 ruta = carpetaMenuImg / f"{base}{ext}"
@@ -1029,3 +1028,314 @@ def _siguiente_id_mongo(engine) -> str:
             pass
 
     return f"ext_{maxNum + 1}"
+
+
+def _siguiente_folio(engine) -> str:
+    """Revisa folios existentes y arma el siguiente ticket consecutivo"""
+    maxNum = 0
+    try:
+        with engine.connect() as conn:
+            foliosPg = conn.execute(text("SELECT folio FROM public.pedidos;")).scalars().all()
+            for f in foliosPg:
+                m = re.search(r"(\d+)$", str(f or ""))
+                if m:
+                    maxNum = max(maxNum, int(m.group(1)))
+    except Exception:
+        pass
+
+    if rutaCsv.exists():
+        try:
+            dfC = _leer_csv_seguro(rutaCsv)
+            if "folio" in dfC.columns:
+                for f in dfC["folio"].dropna().unique():
+                    m = re.search(r"(\d+)$", str(f))
+                    if m:
+                        maxNum = max(maxNum, int(m.group(1)))
+        except Exception:
+            pass
+
+    return f"tkt-{maxNum + 1:04d}"
+
+
+def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, unidades: list[dict], id_mongo: str | None):
+    """Pasa las unidades cobradas al archivo csv para mantenerlo al dia"""
+    if not rutaCsv.exists():
+        return
+
+    try:
+        dfCsv = _leer_csv_seguro(rutaCsv)
+        columnas = list(dfCsv.columns)
+
+        with engine.connect() as conn:
+            emp = conn.execute(
+                text("""
+                    SELECT
+                        e.id_empleado,
+                        e.curp,
+                        (e.nombre).primer_nombre AS primer_nombre,
+                        (e.nombre).apellidop AS apellidop,
+                        (e.nombre).apellidom AS apellidom,
+                        (e.direccion).calle AS calle,
+                        (e.direccion).numero AS numero,
+                        (e.direccion).colonia AS colonia,
+                        (e.direccion).ciudad AS ciudad,
+                        e.rol,
+                        e.salario,
+                        e.id_supervisor,
+                        e.activo
+                    FROM public.empleados e
+                    WHERE e.id_empleado = :id_emp
+                    LIMIT 1;
+                """),
+                {"id_emp": int(usuario["id_empleado"])},
+            ).mappings().first()
+
+            nuevasFilas = []
+            for idxU, u in enumerate(unidades, start=1):
+                menu = u["menu"]
+                idItem = int(u["id_item"])
+                prodMeta = {}
+
+                if menu == "bebida_caliente":
+                    rowP = conn.execute(
+                        text("SELECT clave, nombre, precio_base, stock_unidades, temp_servido_c, lleva_vaporizador FROM public.bebidas_calientes WHERE id_bebida_caliente = :id;"),
+                        {"id": idItem},
+                    ).mappings().first()
+                    if rowP:
+                        prodMeta = dict(rowP)
+                elif menu == "bebida_fria":
+                    rowP = conn.execute(
+                        text("SELECT clave, nombre, precio_base, stock_unidades, tipo_hielo, vaso_oz FROM public.bebidas_frias WHERE id_bebida_fria = :id;"),
+                        {"id": idItem},
+                    ).mappings().first()
+                    if rowP:
+                        prodMeta = dict(rowP)
+                elif menu == "reposteria":
+                    rowP = conn.execute(
+                        text("SELECT clave, nombre, precio_base, stock_unidades, porcion_gramos, requiere_horneado FROM public.reposteria WHERE id_reposteria = :id;"),
+                        {"id": idItem},
+                    ).mappings().first()
+                    if rowP:
+                        prodMeta = dict(rowP)
+
+                extrasTxtParts = [f"{ex['nombre'].lower()} (+{ex['precio']:.2f})" for ex in u.get("extras", [])]
+                if u.get("notas"):
+                    extrasTxtParts.append(f"nota: {u['notas']}")
+                detalleMongoStr = "|".join(extrasTxtParts) if extrasTxtParts else None
+
+                cant = 1
+                pUnit = float(u["precio"])
+                exUnit = round(sum(float(x["precio"]) for x in u.get("extras", [])), 2)
+                subBase = round(pUnit * cant, 2)
+                subEx = round(exUnit * cant, 2)
+                subLin = round(subBase + subEx, 2)
+                # Si van varias unidades en el mismo ticket les ponemos sufijo para distinguirlas
+                refMongoU = f"{id_mongo}#{idxU}" if id_mongo and len(unidades) > 1 else id_mongo
+
+                fila = {c: None for c in columnas}
+                datosBase = {
+                    "folio": folio,
+                    "fecha_hora": fecha_hora,
+                    "id_empleado": int(usuario["id_empleado"]),
+                    "curp": emp["curp"] if emp else usuario["curp"],
+                    "primer_nombre": emp["primer_nombre"] if emp else usuario["nombre"],
+                    "apellidop": emp["apellidop"] if emp else "",
+                    "apellidom": emp["apellidom"] if emp else "",
+                    "calle": emp["calle"] if emp else None,
+                    "numero": emp["numero"] if emp else None,
+                    "colonia": emp["colonia"] if emp else None,
+                    "ciudad": emp["ciudad"] if emp else None,
+                    "rol": emp["rol"] if emp else usuario.get("rol", "cajero"),
+                    "salario": float(emp["salario"]) if emp and emp["salario"] is not None else None,
+                    "id_supervisor": emp["id_supervisor"] if emp else None,
+                    "activo": bool(emp["activo"]) if emp else True,
+                    "tabla_producto": tablaPorMenu.get(menu, menu),
+                    "tipo_menu": menu,
+                    "id_item": idItem,
+                    "clave": prodMeta.get("clave", u.get("clave")),
+                    "nombre_producto": prodMeta.get("nombre", u["producto"]),
+                    "precio_base": pUnit,
+                    "stock_unidades": prodMeta.get("stock_unidades"),
+                    "temp_servido_c": prodMeta.get("temp_servido_c"),
+                    "lleva_vaporizador": prodMeta.get("lleva_vaporizador"),
+                    "tipo_hielo": prodMeta.get("tipo_hielo"),
+                    "vaso_oz": prodMeta.get("vaso_oz"),
+                    "porcion_gramos": prodMeta.get("porcion_gramos"),
+                    "requiere_horneado": prodMeta.get("requiere_horneado"),
+                    "cantidad": cant,
+                    "precio_base_unitario": pUnit,
+                    "costo_extras_unitario": exUnit,
+                    "subtotal_base": subBase,
+                    "subtotal_extras": subEx,
+                    "subtotal_linea": subLin,
+                    "id_mongo": refMongoU,
+                    "detalle_extras_mongo": detalleMongoStr,
+                }
+                for k, v in datosBase.items():
+                    if k in fila:
+                        fila[k] = v
+                nuevasFilas.append(fila)
+
+        if nuevasFilas:
+            dfActualizado = pd.concat([dfCsv, pd.DataFrame(nuevasFilas)], ignore_index=True)
+            dfActualizado.to_csv(rutaCsv, index=False, encoding="utf-8-sig")
+    except Exception:
+        pass
+
+
+def _sincronizar_csv_edicion_unidades(folio: str, id_mongo: str | None, ediciones_por_fila: list[dict]):
+    """Actualiza extras, notas y totales en el csv cuando se edita un ticket"""
+    if not rutaCsv.exists():
+        return
+    try:
+        dfCsv = _leer_csv_seguro(rutaCsv)
+        if "folio" not in dfCsv.columns:
+            return
+
+        indicesFolio = dfCsv[dfCsv["folio"].astype(str) == str(folio)].index.tolist()
+        if not indicesFolio:
+            return
+
+        for pos, idxCsv in enumerate(indicesFolio):
+            ed = ediciones_por_fila[pos] if pos < len(ediciones_por_fila) else ediciones_por_fila[-1]
+            extrasObjs = ed["extras_objs"]
+            notaTxt = (ed.get("notas") or "").strip()
+            exUnit = round(sum(float(x["precio"]) for x in extrasObjs), 2)
+
+            extrasTxtParts = [f"{ex['nombre'].lower()} (+{ex['precio']:.2f})" for ex in extrasObjs]
+            if notaTxt:
+                extrasTxtParts.append(f"nota: {notaTxt}")
+            detalleStr = "|".join(extrasTxtParts) if extrasTxtParts else None
+
+            cant = int(pd.to_numeric(dfCsv.at[idxCsv, "cantidad"], errors="coerce") or 1)
+            subB = float(pd.to_numeric(dfCsv.at[idxCsv, "subtotal_base"], errors="coerce") or 0.0)
+            subE = round(exUnit * cant, 2)
+
+            if "costo_extras_unitario" in dfCsv.columns:
+                dfCsv.at[idxCsv, "costo_extras_unitario"] = exUnit
+            if "subtotal_extras" in dfCsv.columns:
+                dfCsv.at[idxCsv, "subtotal_extras"] = subE
+            if "subtotal_linea" in dfCsv.columns:
+                dfCsv.at[idxCsv, "subtotal_linea"] = round(subB + subE, 2)
+            if "id_mongo" in dfCsv.columns and id_mongo:
+                dfCsv.at[idxCsv, "id_mongo"] = (
+                    f"{id_mongo}#{pos + 1}" if len(indicesFolio) > 1 else id_mongo
+                )
+            if "detalle_extras_mongo" in dfCsv.columns:
+                dfCsv.at[idxCsv, "detalle_extras_mongo"] = detalleStr
+
+        dfCsv.to_csv(rutaCsv, index=False, encoding="utf-8-sig")
+    except Exception:
+        pass
+
+
+def _sincronizar_csv_baja(folio: str):
+    """Quita del csv los renglones que pertenecen al folio borrado"""
+    if not rutaCsv.exists():
+        return
+    try:
+        dfCsv = _leer_csv_seguro(rutaCsv)
+        if "folio" not in dfCsv.columns:
+            return
+        dfCsv = dfCsv[dfCsv["folio"].astype(str) != str(folio)].copy()
+        dfCsv.to_csv(rutaCsv, index=False, encoding="utf-8-sig")
+    except Exception:
+        pass
+
+
+def _catalogo(engine, menu: str) -> pd.DataFrame:
+    """Trae los productos de una sola seccion del menu"""
+    consultas = {
+        "bebida_caliente": """
+            SELECT
+                'bebida_caliente' AS tipo_menu,
+                id_bebida_caliente AS id_item,
+                clave,
+                nombre,
+                precio_base,
+                stock_unidades
+            FROM public.bebidas_calientes
+            ORDER BY id_bebida_caliente;
+        """,
+        "bebida_fria": """
+            SELECT
+                'bebida_fria' AS tipo_menu,
+                id_bebida_fria AS id_item,
+                clave,
+                nombre,
+                precio_base,
+                stock_unidades
+            FROM public.bebidas_frias
+            ORDER BY id_bebida_fria;
+        """,
+        "reposteria": """
+            SELECT
+                'reposteria' AS tipo_menu,
+                id_reposteria AS id_item,
+                clave,
+                nombre,
+                precio_base,
+                stock_unidades
+            FROM public.reposteria
+            ORDER BY id_reposteria;
+        """,
+    }
+    with engine.connect() as conn:
+        return pd.read_sql(text(consultas[menu]), conn)
+
+
+def _catalogo_general(engine, filtro_menu: str = "todos") -> pd.DataFrame:
+    """Une los catalogos si piden todos o regresa solo el que eligieron"""
+    if filtro_menu in menuLabels:
+        return _catalogo(engine, filtro_menu)
+    return pd.concat(
+        [
+            _catalogo(engine, "bebida_caliente"),
+            _catalogo(engine, "bebida_fria"),
+            _catalogo(engine, "reposteria"),
+        ],
+        ignore_index=True,
+    )
+
+
+def _ticket(datos: dict) -> str:
+    """Arma el texto del ticket listo para verse, descargarse o imprimirse"""
+    bloquesItems = []
+    for it in datos["items"]:
+        lineasEx = ""
+        if it.get("extras"):
+            for ex in it["extras"]:
+                lineasEx += f"  + {ex['nombre']:<26} $ {ex['precio']:>6.2f}\n"
+        else:
+            lineasEx = "  (Sin extras)\n"
+
+        notasIt = (it.get("notas") or "").strip() or "Ninguna"
+        bloque = (
+            f"Producto:   {it['producto']}\n"
+            f"Categoría:  {it['menu']}\n"
+            f"Cantidad:   {it['cantidad']} x ${it['precio']:.2f}\n"
+            f"Extras por unidad:\n"
+            f"{lineasEx}"
+            f"Notas:      {notasIt}"
+        )
+        bloquesItems.append(bloque)
+
+    cuerpoItems = "\n----------------------------------------\n".join(bloquesItems)
+
+    return (
+        "========================================\n"
+        "        CAFETERÍA BDA - TICKET          \n"
+        "========================================\n"
+        f"Folio:      {datos['folio']}\n"
+        f"Fecha:      {datos['fecha']}\n"
+        f"Atendió:    {datos['empleado']}\n"
+        "----------------------------------------\n"
+        f"{cuerpoItems}\n"
+        "----------------------------------------\n"
+        f"Subtotal Base:    $ {datos['base']:>8.2f}\n"
+        f"Subtotal Extras:  $ {datos['extra_total']:>8.2f}\n"
+        f"TOTAL PAGADO:     $ {datos['total']:>8.2f}\n"
+        "========================================\n"
+        "        ¡Gracias por su compra!         \n"
+        "========================================\n"
+    )
