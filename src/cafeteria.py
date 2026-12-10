@@ -878,3 +878,154 @@ def _cargar_extras_bd(engine) -> dict[str, dict]:
     if not mapa:
         return dict(extrasRespaldo)
     return mapa
+
+
+def _buscar_imagen_producto(menu: str, clave: str | None, id_item: int) -> Path | None:
+    """Busca la foto del producto en la carpeta del menu y si no hay usa el logo"""
+    exts = [".jpg", ".jpeg", ".png", ".webp"]
+    if carpetaMenuImg.exists():
+        bases = []
+        if clave:
+            cStr = str(clave).strip()
+            if cStr.lower() in imagenesPorClave:
+                bases.append(imagenesPorClave[cStr.lower()])
+            bases.extend([cStr, cStr.lower(), cStr.replace("-", "_")])
+
+        bases.extend([f"{menu}_{id_item}", str(id_item)])
+
+        for base in bases:
+            for ext in exts:
+                ruta = carpetaMenuImg / f"{base}{ext}"
+                if ruta.exists():
+                    return ruta
+
+        # Intentamos comparar ignorando guiones y mayusculas por si el archivo tiene otro formato
+        normalizadoTarget = "".join(
+            ch for ch in (imagenesPorClave.get(str(clave).strip().lower(), "") or str(clave or "")).lower()
+            if ch.isalnum()
+        )
+        if normalizadoTarget:
+            for archivo in carpetaMenuImg.iterdir():
+                if archivo.is_file() and archivo.suffix.lower() in exts:
+                    limpio = "".join(ch for ch in archivo.stem.lower() if ch.isalnum())
+                    if limpio == normalizadoTarget:
+                        return archivo
+
+    if rutaLogo.exists():
+        return rutaLogo
+    return None
+
+
+@st.cache_data(show_spinner=False)
+def _imagen_html(ruta_str: str | None, alto: int = 185) -> str:
+    """Arma la etiqueta de imagen con tamaño parejo para que las tarjetas se vean alineadas"""
+    estiloImg = (
+        f"width:100%;height:{alto}px;object-fit:cover;object-position:center;"
+        "border-radius:12px;border:1px solid #E5D9C9;display:block;"
+    )
+    if not ruta_str:
+        return (
+            f"<div style='width:100%;height:{alto}px;background:#EFE8DF;border-radius:12px;"
+            "border:1px solid #E5D9C9;display:flex;align-items:center;justify-content:center;"
+            "color:#6D4C41;font-size:13px;'>Sin imagen</div>"
+        )
+    rutaImg = Path(ruta_str)
+    if not rutaImg.exists():
+        return (
+            f"<div style='width:100%;height:{alto}px;background:#EFE8DF;border-radius:12px;"
+            "border:1px solid #E5D9C9;display:flex;align-items:center;justify-content:center;"
+            "color:#6D4C41;font-size:13px;'>Sin imagen</div>"
+        )
+
+    ext = rutaImg.suffix.lower().lstrip(".")
+    mime = "jpeg" if ext in {"jpg", "jpeg"} else ext
+    b64 = base64.b64encode(rutaImg.read_bytes()).decode("ascii")
+    return f'<img src="data:image/{mime};base64,{b64}" style="{estiloImg}" alt="{rutaImg.stem}"/>'
+
+
+def _leer_csv_seguro(ruta: Path) -> pd.DataFrame:
+    """Intenta leer el csv probando distintas codificaciones para evitar errores de acentos"""
+    raw = ruta.read_bytes()
+    for enc in ("utf-8-sig", "utf-8", "cp1252", "latin1"):
+        try:
+            return pd.read_csv(StringIO(raw.decode(enc)))
+        except UnicodeDecodeError:
+            continue
+    return pd.read_csv(StringIO(raw.decode("utf-8", errors="replace")))
+
+
+def _siguiente_id_y_clave_producto(engine, categoria: str) -> tuple[int, str]:
+    """Calcula el siguiente id y la siguiente clave para un producto nuevo"""
+    configCat = {
+        "bebida_caliente": ("public.bebidas_calientes", "id_bebida_caliente", "cal"),
+        "bebida_fria": ("public.bebidas_frias", "id_bebida_fria", "FRI"),
+        "reposteria": ("public.reposteria", "id_reposteria", "REP"),
+    }
+    tabla, colId, prefijo = configCat.get(
+        categoria, ("public.bebidas_calientes", "id_bebida_caliente", "cal")
+    )
+
+    maxId = 0
+    maxNumClave = 0
+
+    with engine.connect() as conn:
+        idDb = conn.execute(text(f"SELECT COALESCE(MAX({colId}), 0) FROM {tabla};")).scalar_one()
+        maxId = int(idDb or 0)
+
+        clavesDb = conn.execute(text(f"SELECT clave FROM {tabla} WHERE clave IS NOT NULL;")).scalars().all()
+        for cl in clavesDb:
+            m = re.search(r"(\d+)$", str(cl).strip())
+            if m:
+                maxNumClave = max(maxNumClave, int(m.group(1)))
+
+    siguienteId = maxId + 1
+    siguienteNum = max(maxNumClave, maxId) + 1
+    siguienteClave = f"{prefijo}-{siguienteNum:03d}"
+    return siguienteId, siguienteClave
+
+
+def _siguiente_id_mongo(engine) -> str:
+    """Busca el numero mas alto usado en id_mongo y regresa el que sigue"""
+    maxNum = 199
+    patronExt = re.compile(r"^ext_(\d+)", flags=re.IGNORECASE)
+
+    try:
+        with engine.connect() as conn:
+            idsPg = conn.execute(
+                text("SELECT DISTINCT id_mongo FROM public.detalle_pedido WHERE id_mongo IS NOT NULL;")
+            ).scalars().all()
+            for rawId in idsPg:
+                baseId = str(rawId).strip().split("#")[0]
+                m = patronExt.match(baseId)
+                if m:
+                    maxNum = max(maxNum, int(m.group(1)))
+    except Exception:
+        pass
+
+    cliente = None
+    try:
+        cliente, col = mongo_col()
+        for doc in col.find({}, {"_id": 0, "id_mongo": 1}):
+            baseId = str(doc.get("id_mongo") or "").strip().split("#")[0]
+            m = patronExt.match(baseId)
+            if m:
+                maxNum = max(maxNum, int(m.group(1)))
+    except Exception:
+        pass
+    finally:
+        if cliente is not None:
+            cliente.close()
+
+    if rutaCsv.exists():
+        try:
+            dfC = _leer_csv_seguro(rutaCsv)
+            if "id_mongo" in dfC.columns:
+                for rawId in dfC["id_mongo"].dropna().unique():
+                    baseId = str(rawId).strip().split("#")[0]
+                    m = patronExt.match(baseId)
+                    if m:
+                        maxNum = max(maxNum, int(m.group(1)))
+        except Exception:
+            pass
+
+    return f"ext_{maxNum + 1}"
