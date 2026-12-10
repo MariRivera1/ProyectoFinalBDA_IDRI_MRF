@@ -990,7 +990,7 @@ def _siguiente_id_mongo(engine) -> str:
 
     try:
         with engine.connect() as conn:
-            idsPg = conn.execute(
+            idsPg=conn.execute(
                 text("SELECT DISTINCT id_mongo FROM public.detalle_pedido WHERE id_mongo IS NOT NULL;")
             ).scalars().all()
             for rawId in idsPg:
@@ -1035,9 +1035,9 @@ def _siguiente_folio(engine) -> str:
     maxNum = 0
     try:
         with engine.connect() as conn:
-            foliosPg = conn.execute(text("SELECT folio FROM public.pedidos;")).scalars().all()
+            foliosPg=conn.execute(text("SELECT folio FROM public.pedidos;")).scalars().all()
             for f in foliosPg:
-                m = re.search(r"(\d+)$", str(f or ""))
+                m=re.search(r"(\d+)$", str(f or ""))
                 if m:
                     maxNum = max(maxNum, int(m.group(1)))
     except Exception:
@@ -1058,7 +1058,7 @@ def _siguiente_folio(engine) -> str:
 
 
 def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, unidades: list[dict], id_mongo: str | None):
-    """Pasa las unidades cobradas al archivo csv para mantenerlo al dia"""
+    """ Pasa las unidades cobradas al archivo csv para mantenerlo al dia"""
     if not rutaCsv.exists():
         return
 
@@ -1112,7 +1112,7 @@ def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, un
                         prodMeta = dict(rowP)
                 elif menu == "reposteria":
                     rowP = conn.execute(
-                        text("SELECT clave, nombre, precio_base, stock_unidades, porcion_gramos, requiere_horneado FROM public.reposteria WHERE id_reposteria = :id;"),
+                        text("SELECT clave,nombre, precio_base, stock_unidades, porcion_gramos, requiere_horneado FROM public.reposteria WHERE id_reposteria = :id;"),
                         {"id": idItem},
                     ).mappings().first()
                     if rowP:
@@ -1130,7 +1130,7 @@ def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, un
                 subEx = round(exUnit * cant, 2)
                 subLin = round(subBase + subEx, 2)
                 # Si van varias unidades en el mismo ticket les ponemos sufijo para distinguirlas
-                refMongoU = f"{id_mongo}#{idxU}" if id_mongo and len(unidades) > 1 else id_mongo
+                refMongoU = f"{id_mongo}#{idxU}" if id_mongo and len(unidades)>1 else id_mongo
 
                 fila = {c: None for c in columnas}
                 datosBase = {
@@ -1140,8 +1140,8 @@ def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, un
                     "curp": emp["curp"] if emp else usuario["curp"],
                     "primer_nombre": emp["primer_nombre"] if emp else usuario["nombre"],
                     "apellidop": emp["apellidop"] if emp else "",
-                    "apellidom": emp["apellidom"] if emp else "",
-                    "calle": emp["calle"] if emp else None,
+                    "apellidom":emp["apellidom"] if emp else "",
+                    "calle":emp["calle"] if emp else None,
                     "numero": emp["numero"] if emp else None,
                     "colonia": emp["colonia"] if emp else None,
                     "ciudad": emp["ciudad"] if emp else None,
@@ -1156,10 +1156,10 @@ def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, un
                     "nombre_producto": prodMeta.get("nombre", u["producto"]),
                     "precio_base": pUnit,
                     "stock_unidades": prodMeta.get("stock_unidades"),
-                    "temp_servido_c": prodMeta.get("temp_servido_c"),
+                    "temp_servido_c":prodMeta.get("temp_servido_c"),
                     "lleva_vaporizador": prodMeta.get("lleva_vaporizador"),
                     "tipo_hielo": prodMeta.get("tipo_hielo"),
-                    "vaso_oz": prodMeta.get("vaso_oz"),
+                    "vaso_oz":prodMeta.get("vaso_oz"),
                     "porcion_gramos": prodMeta.get("porcion_gramos"),
                     "requiere_horneado": prodMeta.get("requiere_horneado"),
                     "cantidad": cant,
@@ -1169,7 +1169,7 @@ def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, un
                     "subtotal_extras": subEx,
                     "subtotal_linea": subLin,
                     "id_mongo": refMongoU,
-                    "detalle_extras_mongo": detalleMongoStr,
+                    "detalle_extras_mongo":detalleMongoStr,
                 }
                 for k, v in datosBase.items():
                     if k in fila:
@@ -1177,13 +1177,13 @@ def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, un
                 nuevasFilas.append(fila)
 
         if nuevasFilas:
-            dfActualizado = pd.concat([dfCsv, pd.DataFrame(nuevasFilas)], ignore_index=True)
+            dfActualizado = pd.concat([dfCsv,pd.DataFrame(nuevasFilas)], ignore_index=True)
             dfActualizado.to_csv(rutaCsv, index=False, encoding="utf-8-sig")
     except Exception:
         pass
 
 
-def _sincronizar_csv_edicion_unidades(folio: str, id_mongo: str | None, ediciones_por_fila: list[dict]):
+def _sincronizar_csv_edicion_unidades(folio:str, id_mongo: str | None, ediciones_por_fila: list[dict]):
     """Actualiza extras, notas y totales en el csv cuando se edita un ticket"""
     if not rutaCsv.exists():
         return
@@ -1229,7 +1229,7 @@ def _sincronizar_csv_edicion_unidades(folio: str, id_mongo: str | None, edicione
         pass
 
 
-def _sincronizar_csv_baja(folio: str):
+def _sincronizar_csv_baja(folio:str):
     """Quita del csv los renglones que pertenecen al folio borrado"""
     if not rutaCsv.exists():
         return
@@ -1290,9 +1290,9 @@ def _catalogo_general(engine, filtro_menu: str = "todos") -> pd.DataFrame:
         return _catalogo(engine, filtro_menu)
     return pd.concat(
         [
-            _catalogo(engine, "bebida_caliente"),
-            _catalogo(engine, "bebida_fria"),
-            _catalogo(engine, "reposteria"),
+            _catalogo(engine,"bebida_caliente"),
+            _catalogo(engine,"bebida_fria"),
+            _catalogo(engine,"reposteria"),
         ],
         ignore_index=True,
     )
@@ -1311,9 +1311,9 @@ def _ticket(datos: dict) -> str:
 
         notasIt = (it.get("notas") or "").strip() or "Ninguna"
         bloque = (
-            f"Producto:   {it['producto']}\n"
-            f"Categoría:  {it['menu']}\n"
-            f"Cantidad:   {it['cantidad']} x ${it['precio']:.2f}\n"
+            f"Producto: {it['producto']}\n"
+            f"Categoría: {it['menu']}\n"
+            f"Cantidad: {it['cantidad']} x ${it['precio']:.2f}\n"
             f"Extras por unidad:\n"
             f"{lineasEx}"
             f"Notas:      {notasIt}"
@@ -1339,3 +1339,275 @@ def _ticket(datos: dict) -> str:
         "        ¡Gracias por su compra!         \n"
         "========================================\n"
     )
+
+
+
+def _boton_imprimir_ticket(ticket_texto: str, key_sufijo: str):
+    """Pone un boton que abre una ventanita lista para mandar a imprimir el ticket"""
+    payload = json.dumps(ticket_texto)
+    components.html(
+        f"""
+        <div style="margin-top:0px;">
+            <button id="btn_imp_{key_sufijo}" style="
+                width:100%;
+                height:38px;
+                background-color:#FFFDFB;
+                color:#4E342E;
+                border:1px solid #CBB9A6;
+                border-radius:10px;
+                font-weight:600;
+                font-size:14px;
+                cursor:pointer;
+            ">Imprimir</button>
+        </div>
+        <script>
+            const btn = document.getElementById("btn_imp_{key_sufijo}");
+            if (btn) {{
+                btn.onclick = function() {{
+                    const contenido = {payload};
+                    const win = window.open("", "_blank", "width=460,height=640");
+                    if (win) {{
+                        win.document.write(
+                            "<html><head><title>Ticket Cafetería Aromitz</title>" +
+                            "<style>body{{font-family:monospace;white-space:pre;padding:20px;font-size:13px;}}</style>" +
+                            "</head><body>" +
+                            contenido.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") +
+                            "</body></html>"
+                        );
+                        win.document.close();
+                        win.focus();
+                        win.print();
+                    }}
+                }};
+            }}
+        </script>
+        """,
+        height=40,
+    )
+
+
+def _cobrar_unidades(engine, usuario: dict, unidades: list[dict]) -> dict:
+    """Registra la venta, descuenta existencias, guarda extras y actualiza el csv"""
+    folio = _siguiente_folio(engine)
+    fecha = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+    idEmpleado = int(usuario["id_empleado"])
+
+    cliente, col = mongo_col()
+    idMongo = _siguiente_id_mongo(engine)
+
+    try:
+        unidadesDoc = []
+        for idx, u in enumerate(unidades, start=1):
+            exParts = [f"{ex['nombre'].lower()} (+{float(ex['precio']):.2f})" for ex in u.get("extras", [])]
+            if (u.get("notas") or "").strip():
+                exParts.append(f"nota: {(u.get('notas') or '').strip()}")
+            unidadesDoc.append({
+                "num_unidad": idx,
+                "tipo_menu": u["menu"],
+                "id_item": int(u["id_item"]),
+                "nombre_producto": u["producto"],
+                "precio_base": float(u["precio"]),
+                "extras_detalle": u.get("extras", []),
+                "notas_extra": (u.get("notas") or "").strip(),
+                "detalle_extras_mongo": "|".join(exParts) if exParts else None,
+            })
+
+        col.insert_one({
+            "id_mongo": idMongo,
+            "folio": folio,
+            "fecha_hora": fecha,
+            "id_empleado": idEmpleado,
+            "atendio": usuario["nombre"],
+            "unidades": unidadesDoc,
+            "detalle_extras_mongo": unidadesDoc[0]["detalle_extras_mongo"] if unidadesDoc else None,
+            "estado": "pagado",
+        })
+
+        totalBase = 0.0
+        totalExtras = 0.0
+
+        with engine.begin() as conn:
+            for u in unidades:
+                menu = u["menu"]
+                idItem = int(u["id_item"])
+                precio = float(u["precio"])
+                exUnit = round(sum(float(x["precio"]) for x in u.get("extras", [])), 2)
+
+                # Bloqueamos la fila antes de restar para evitar que dos cobros choquen en el mismo producto
+                if menu == "bebida_caliente":
+                    row = conn.execute(
+                        text("SELECT stock_unidades FROM public.bebidas_calientes WHERE id_bebida_caliente = :id FOR UPDATE;"),
+                        {"id": idItem},
+                    ).first()
+                    if not row or int(row[0]) < 1:
+                        raise ValueError(f"Stock insuficiente para {u['producto']}.")
+                    conn.execute(
+                        text("UPDATE public.bebidas_calientes SET stock_unidades = stock_unidades - 1 WHERE id_bebida_caliente = :id;"),
+                        {"id": idItem},
+                    )
+                elif menu == "bebida_fria":
+                    row = conn.execute(
+                        text("SELECT stock_unidades FROM public.bebidas_frias WHERE id_bebida_fria = :id FOR UPDATE;"),
+                        {"id": idItem},
+                    ).first()
+                    if not row or int(row[0]) < 1:
+                        raise ValueError(f"Stock insuficiente para {u['producto']}.")
+                    conn.execute(
+                        text("UPDATE public.bebidas_frias SET stock_unidades = stock_unidades - 1 WHERE id_bebida_fria = :id;"),
+                        {"id": idItem},
+                    )
+                elif menu == "reposteria":
+                    row = conn.execute(
+                        text("SELECT stock_unidades FROM public.reposteria WHERE id_reposteria = :id FOR UPDATE;"),
+                        {"id": idItem},
+                    ).first()
+                    if not row or int(row[0]) < 1:
+                        raise ValueError(f"Stock insuficiente para {u['producto']}.")
+                    conn.execute(
+                        text("UPDATE public.reposteria SET stock_unidades = stock_unidades - 1 WHERE id_reposteria = :id;"),
+                        {"id": idItem},
+                    )
+
+                totalBase = round(totalBase + precio, 2)
+                totalExtras = round(totalExtras + exUnit, 2)
+
+            totalFinal = round(totalBase + totalExtras, 2)
+
+            resPed = conn.execute(
+                text("""
+                    INSERT INTO public.pedidos (folio, id_empleado, total_base, total_extras, total_final)
+                    VALUES (:folio, :id_emp, :t_base, :t_ex, :t_fin)
+                    RETURNING id_pedido;
+                """),
+                {
+                    "folio": folio,
+                    "id_emp": idEmpleado,
+                    "t_base": totalBase,
+                    "t_ex": totalExtras,
+                    "t_fin": totalFinal,
+                },
+            )
+            idPedido = int(resPed.scalar_one())
+
+            for idxU, u in enumerate(unidades, start=1):
+                precio = float(u["precio"])
+                exUnit = round(sum(float(x["precio"]) for x in u.get("extras", [])), 2)
+                subLin = round(precio + exUnit, 2)
+                refMongoU = f"{idMongo}#{idxU}" if len(unidades) > 1 else idMongo
+
+                conn.execute(
+                    text("""
+                        INSERT INTO public.detalle_pedido (
+                            id_pedido, tipo_menu, id_item, cantidad,
+                            precio_base_unitario, costo_extras_unitario,
+                            subtotal_base, subtotal_extras, subtotal_linea,
+                            id_mongo
+                        )
+                        VALUES (
+                            :id_ped, :menu, :id_item, 1,
+                            :p_unit, :ex_unit,
+                            :sub_base, :sub_ex, :sub_lin,
+                            :id_mongo
+                        );
+                    """),
+                    {
+                        "id_ped": idPedido,
+                        "menu": u["menu"],
+                        "id_item": int(u["id_item"]),
+                        "p_unit": precio,
+                        "ex_unit": exUnit,
+                        "sub_base": precio,
+                        "sub_ex": exUnit,
+                        "sub_lin": subLin,
+                        "id_mongo": refMongoU,
+                    },
+                )
+    except Exception:
+        # Si algo fallo despues de insertar en mongo borramos el documento para no dejar basura
+        try:
+            col.delete_one({"id_mongo": idMongo})
+        except Exception:
+            pass
+        raise
+    finally:
+        cliente.close()
+
+    _sincronizar_csv_alta(engine, usuario, folio, fecha, unidades, idMongo)
+
+    itemsTicket = [
+        {
+            "producto": u["producto"],
+            "menu": u["menu"],
+            "cantidad": 1,
+            "precio": float(u["precio"]),
+            "extras": u.get("extras", []),
+            "notas": (u.get("notas") or "").strip() or "Ninguna",
+        }
+        for u in unidades
+    ]
+
+    return {
+        "folio": folio,
+        "fecha": fecha,
+        "empleado": usuario["nombre"],
+        "id_empleado": idEmpleado,
+        "items": itemsTicket,
+        "base": totalBase,
+        "extra_total": totalExtras,
+        "total": totalFinal,
+        "id_mongo": idMongo,
+    }
+
+
+def _consultar_ventas_cajero(engine, id_empleado: int) -> pd.DataFrame:
+    """Trae solo las ventas que hizo el empleado que tiene la sesion abierta"""
+    with engine.connect() as conn:
+        return pd.read_sql(
+            text("""
+                SELECT
+                    p.id_pedido,
+                    p.folio,
+                    p.fecha_hora,
+                    d.id_detalle,
+                    d.tipo_menu,
+                    d.id_item,
+                    COALESCE(bc.nombre, bf.nombre, rp.nombre, 'Ítem #' || d.id_item) AS producto,
+                    d.cantidad,
+                    d.precio_base_unitario,
+                    d.costo_extras_unitario,
+                    d.subtotal_base,
+                    d.subtotal_extras,
+                    d.subtotal_linea,
+                    d.id_mongo
+                FROM public.pedidos p
+                JOIN public.detalle_pedido d ON p.id_pedido = d.id_pedido
+                LEFT JOIN public.bebidas_calientes bc ON d.tipo_menu = 'bebida_caliente' AND d.id_item = bc.id_bebida_caliente
+                LEFT JOIN public.bebidas_frias bf ON d.tipo_menu = 'bebida_fria' AND d.id_item = bf.id_bebida_fria
+                LEFT JOIN public.reposteria rp ON d.tipo_menu = 'reposteria' AND d.id_item = rp.id_reposteria
+                WHERE p.id_empleado = :id_emp
+                ORDER BY p.fecha_hora DESC, d.id_detalle ASC;
+            """),
+            conn,
+            params={"id_emp": int(id_empleado)},
+        )
+
+
+def _obtener_doc_mongo(id_mongo: str | None, folio: str) -> dict:
+    """Busca en mongo los extras y notas guardados para ese ticket"""
+    if not id_mongo and not folio:
+        return {}
+    baseMongo = id_mongo.split("#")[0] if id_mongo else None
+    cliente = None
+    try:
+        cliente, col = mongo_col()
+        doc = None
+        if baseMongo:
+            doc = col.find_one({"id_mongo": baseMongo}, {"_id": 0})
+        if not doc and folio:
+            doc = col.find_one({"folio": folio}, {"_id": 0})
+        return doc or {}
+    except Exception:
+        return {}
+    finally:
+        if cliente is not None:
+            cliente.close()
