@@ -2947,6 +2947,7 @@ def _vista_productos(engine):
     """Muestra los productos y deja agregar, editar, surtir o quitar cosas del menu"""
     st.subheader("Carta de Productos y Almacén")
 
+    # mapea cada categoria del menu con su tabla fisica en postgresql y su llave primaria
     tablasInfo = {
         "bebida_caliente": {
             "tabla": "public.bebidas_calientes",
@@ -2968,6 +2969,7 @@ def _vista_productos(engine):
         },
     }
 
+    # consulta y unifica los productos de las tres tablas del menu en un solo dataframe
     with engine.connect() as conn:
         dfCat = pd.read_sql(
             text("""
@@ -3002,11 +3004,13 @@ def _vista_productos(engine):
             conn,
         )
 
+    # calcula los indicadores generales de inventario y valorizacion en barra
     totalArticulos = len(dfCat)
     unidadesTotales = int(dfCat["stock_unidades"].sum()) if not dfCat.empty else 0
     valorAlmacen = float((dfCat["precio_base"] * dfCat["stock_unidades"]).sum()) if not dfCat.empty else 0.0
     alertasStock = int((dfCat["stock_unidades"] < 10).sum()) if not dfCat.empty else 0
 
+    # dibuja la franja superior estilo pizarra con el resumen rapido del almacen
     st.markdown(f"""
         <div class="franja-pizarra">
             <div class="pizarra-bloque">
@@ -3028,6 +3032,7 @@ def _vista_productos(engine):
         </div>
     """, unsafe_allow_html=True)
 
+    # divide la vista en la vitrina de tarjetas a la izquierda y el panel crud a la derecha
     colVitrina, colEstacion = st.columns([1.45, 1], gap="large")
 
     with colVitrina:
@@ -3040,12 +3045,14 @@ def _vista_productos(engine):
             key="radio_vitrina_prod",
         )
 
+        # filtra los articulos de la categoria elegida para mostrarlos en cuadricula de 2 columnas
         dfSubVitrina = dfCat[dfCat["categoria"] == catVista] if not dfCat.empty else pd.DataFrame()
         if dfSubVitrina.empty:
             st.info("No hay artículos registrados en esta sección de la carta.")
         else:
             colsGrid = st.columns(2)
             for idx, (_, prod) in enumerate(dfSubVitrina.iterrows()):
+                # define el color y el porcentaje de la barra visual segun el nivel de stock
                 stockActual = int(prod["stock_unidades"])
                 porcentaje = min(100, int((stockActual / 40) * 100))
                 if stockActual == 0:
@@ -3058,6 +3065,7 @@ def _vista_productos(engine):
                     colorBarra = "#6B8E6E"
                     estadoTxt = f"Disponible · {stockActual} uds."
 
+                # busca la foto local correspondiente al producto o usa el logo por defecto
                 imgProd = _buscar_imagen_producto(
                     str(prod["categoria"]),
                     prod.get("clave"),
@@ -3079,6 +3087,7 @@ def _vista_productos(engine):
                             </div>
                         </div>
                     """, unsafe_allow_html=True)
+                    # boton rapido para sumar 10 unidades directo al inventario en postgresql
                     if st.button(f"+10 uds. a {prod['clave']}", key=f"surtir_{catVista}_{prod['id_item']}", use_container_width=True):
                         info = tablasInfo[catVista]
                         try:
@@ -3100,6 +3109,7 @@ def _vista_productos(engine):
             key="radio_accion_prod",
         )
 
+        # apartado para registrar un producto nuevo calculando su id y clave automaticamente
         if accion == "Nuevo artículo":
             catN = st.selectbox(
                 "Sección del menú *",
@@ -3152,6 +3162,7 @@ def _vista_productos(engine):
                     except Exception as e:
                         st.error(f"Error al registrar: {error_pg(e)}")
 
+        # apartado para modificar el nombre, precio base o existencias de un articulo existente
         elif accion == "Editar producto":
             catE = st.selectbox(
                 "Sección del menú:",
@@ -3207,6 +3218,7 @@ def _vista_productos(engine):
                         except Exception as e:
                             st.error(f"Error al actualizar: {error_pg(e)}")
 
+        # apartado para eliminar un producto del catalogo si aun no tiene ventas asociadas
         else:
             catD = st.selectbox(
                 "Sección del menú:",
@@ -3246,3 +3258,329 @@ def _vista_productos(engine):
                         st.rerun()
                     except Exception as e:
                         st.error(f"No se pudo eliminar: {error_pg(e)}")
+
+def _compuesto(partes: list) -> str | None:
+    """Da formato de texto con parentesis para guardar campos compuestos"""
+    limpios = []
+    hayDato = False
+    for p in partes:
+        if p is None or pd.isna(p):
+            limpios.append("")
+        else:
+            s = str(p).strip()
+            if s != "":
+                hayDato = True
+            s = s.replace("\\", "\\\\").replace('"', '\\"')
+            if any(ch in s for ch in [",", "(", ")", '"', " "]):
+                s = f'"{s}"'
+            limpios.append(s)
+    if not hayDato:
+        return None
+    return f"({','.join(limpios)})"
+
+
+def _vista_empleados(engine, usuario: dict):
+    """Permite registrar empleados, cambiar datos o darlos de baja"""
+    st.subheader("Gestión de Personal")
+
+    with engine.connect() as conn:
+        dfEmp = pd.read_sql(
+            text("""
+                SELECT
+                    id_empleado,
+                    curp,
+                    (nombre).primer_nombre AS primer_nombre,
+                    (nombre).apellidop AS apellidop,
+                    (nombre).apellidom AS apellidom,
+                    (direccion).calle AS calle,
+                    (direccion).numero AS numero,
+                    (direccion).colonia AS colonia,
+                    (direccion).ciudad AS ciudad,
+                    rol,
+                    salario,
+                    id_supervisor,
+                    activo
+                FROM public.empleados
+                ORDER BY id_empleado;
+            """),
+            conn,
+        )
+
+    totalPersonal = len(dfEmp)
+    activosTotales = int(dfEmp["activo"].sum()) if not dfEmp.empty else 0
+    nominaTotal = float(dfEmp.loc[dfEmp["activo"] == True, "salario"].sum()) if not dfEmp.empty else 0.0
+
+    k1, k2, k3 = st.columns(3)
+    with k1:
+        st.markdown(f"""
+            <div class="tarjeta-kpi">
+                <div class="tarjeta-kpi-titulo">Plantilla registrada</div>
+                <div class="tarjeta-kpi-valor">{totalPersonal}</div>
+            </div>
+        """, unsafe_allow_html=True)
+    with k2:
+        st.markdown(f"""
+            <div class="tarjeta-kpi-matcha">
+                <div class="tarjeta-kpi-titulo">Personal activo</div>
+                <div class="tarjeta-kpi-valor">{activosTotales}</div>
+            </div>
+        """, unsafe_allow_html=True)
+    with k3:
+        st.markdown(f"""
+            <div class="tarjeta-destacada">
+                <div style="font-size:13px;opacity:0.92;margin-bottom:6px;">Nómina activa mensual</div>
+                <div style="font-size:28px;font-weight:800;">${nominaTotal:,.2f}</div>
+            </div>
+        """, unsafe_allow_html=True)
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    st.markdown("#### Directorio de empleados")
+    st.dataframe(
+        _estilizar_tabla(dfEmp),
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "id_empleado": st.column_config.NumberColumn("ID", format="%d"),
+            "curp": st.column_config.TextColumn("CURP"),
+            "primer_nombre": st.column_config.TextColumn("Nombre"),
+            "apellidop": st.column_config.TextColumn("Apellido paterno"),
+            "apellidom": st.column_config.TextColumn("Apellido materno"),
+            "calle": st.column_config.TextColumn("Calle"),
+            "numero": st.column_config.TextColumn("Núm."),
+            "colonia": st.column_config.TextColumn("Colonia"),
+            "ciudad": st.column_config.TextColumn("Ciudad"),
+            "rol": st.column_config.TextColumn("Puesto"),
+            "salario": st.column_config.NumberColumn("Salario", format="$%.2f"),
+            "id_supervisor": st.column_config.TextColumn("CURP Supervisor"),
+            "activo": st.column_config.CheckboxColumn("Activo"),
+        },
+    )
+
+    st.markdown("<br>", unsafe_allow_html=True)
+    tAlta, tEditar, tBaja = st.tabs(["Registrar nuevo", "Actualizar datos", "Baja o eliminación"])
+
+    rolesDisponibles = ["cajero", "supervisor", "barista", "gerente"]
+
+    with tAlta:
+        with st.form("alta_emp", clear_on_submit=True):
+            st.markdown('<div class="seccion-form">1. Identidad y datos personales</div>', unsafe_allow_html=True)
+            c1, c2, c3, c4 = st.columns(4)
+            curp = c1.text_input("CURP *", max_chars=18, placeholder="Ej. PERJ990101HVZRR01")
+            nombre = c2.text_input("Nombre *", placeholder="Ej. Sofía")
+            apellidop = c3.text_input("Apellido paterno *", placeholder="Ej. Ramírez")
+            apellidom = c4.text_input("Apellido materno", placeholder="Ej. López")
+
+            st.markdown('<div class="seccion-form">2. Puesto y compensación</div>', unsafe_allow_html=True)
+            c5, c6, c7 = st.columns(3)
+            rol = c5.selectbox("Puesto *", options=rolesDisponibles)
+            salario = c6.number_input("Salario mensual *", min_value=0.0, value=12000.0, step=500.0)
+            sup = c7.selectbox("CURP del supervisor", options=["Sin supervisor"] + dfEmp["curp"].dropna().tolist())
+
+            st.markdown('<div class="seccion-form">3. Domicilio</div>', unsafe_allow_html=True)
+            c8, c9, c10, c11 = st.columns(4)
+            calle = c8.text_input("Calle", placeholder="Ej. Av. Xalapa")
+            numero = c9.text_input("Número", placeholder="Ej. 120")
+            colonia = c10.text_input("Colonia", placeholder="Ej. Centro")
+            ciudad = c11.text_input("Ciudad", placeholder="Ej. Xalapa")
+
+            st.markdown("<br>", unsafe_allow_html=True)
+            guardar = st.form_submit_button("Guardar empleado", type="primary")
+
+        if guardar:
+            if not curp.strip() or not nombre.strip() or not apellidop.strip():
+                st.warning("Completa CURP, nombre y apellido paterno.")
+            else:
+                try:
+                    nomC = _compuesto([nombre, apellidop, apellidom])
+                    dirC = _compuesto([calle, numero, colonia, ciudad])
+                    supVal = sup.strip().upper() if sup != "Sin supervisor" else None
+                    with engine.begin() as conn:
+                        conn.execute(
+                            text("INSERT INTO public.persona (curp, nombre, direccion) VALUES (:curp, :nom, :dir) ON CONFLICT (curp) DO NOTHING;"),
+                            {"curp": curp.strip().upper(), "nom": nomC, "dir": dirC},
+                        )
+                        conn.execute(
+                            text("""
+                                INSERT INTO public.empleados (curp, nombre, direccion, rol, salario, id_supervisor, activo)
+                                VALUES (:curp, :nom, :dir, :rol, :sal, :sup, true);
+                            """),
+                            {"curp": curp.strip().upper(), "nom": nomC, "dir": dirC, "rol": rol, "sal": float(salario), "sup": supVal},
+                        )
+                    st.success("Empleado registrado correctamente.")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Error al agregar: {error_pg(e)}")
+
+    with tEditar:
+        if dfEmp.empty:
+            st.info("No hay empleados registrados.")
+        else:
+            ids = dfEmp["id_empleado"].tolist()
+            mapa = dfEmp.set_index("id_empleado").to_dict("index")
+            idSel = st.selectbox("Selecciona empleado:", options=ids, format_func=lambda i: f"#{i} · {mapa[i]['primer_nombre']} {mapa[i]['apellidop']} ({mapa[i]['rol']})")
+            emp = mapa[idSel]
+
+            with st.form("editar_emp"):
+                st.markdown('<div class="seccion-form">1. Nombre completo</div>', unsafe_allow_html=True)
+                e1, e2, e3 = st.columns(3)
+                n1 = e1.text_input("Nombre", value=emp["primer_nombre"] or "")
+                n2 = e2.text_input("Apellido paterno", value=emp["apellidop"] or "")
+                n3 = e3.text_input("Apellido materno", value=emp["apellidom"] or "")
+
+                st.markdown('<div class="seccion-form">2. Condiciones laborales</div>', unsafe_allow_html=True)
+                e4, e5, e6 = st.columns(3)
+                idxRol = rolesDisponibles.index(emp["rol"]) if emp["rol"] in rolesDisponibles else 0
+                rSel = e4.selectbox("Puesto", options=rolesDisponibles, index=idxRol)
+                salSel = e5.number_input("Salario mensual", min_value=0.0, value=float(emp["salario"]), step=500.0)
+                actSel = e6.checkbox("Empleado activo en turno", value=bool(emp["activo"]))
+
+                st.markdown("<br>", unsafe_allow_html=True)
+                actualizar = st.form_submit_button("Guardar cambios", type="primary")
+
+            if actualizar:
+                try:
+                    with engine.begin() as conn:
+                        conn.execute(
+                            text("""
+                                UPDATE public.empleados
+                                SET nombre = :nom, rol = :rol, salario = :sal, activo = :act
+                                WHERE id_empleado = :id;
+                            """),
+                            {"nom": _compuesto([n1, n2, n3]), "rol": rSel, "sal": float(salSel), "act": bool(actSel), "id": int(idSel)},
+                        )
+                    st.success("Datos actualizados.")
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Error al actualizar: {error_pg(e)}")
+
+    with tBaja:
+        # Evitamos que el usuario actual se borre o se desactive a si mismo por accidente
+        idsBaja = [i for i in dfEmp["id_empleado"].tolist() if int(i) != int(usuario["id_empleado"])]
+        if not idsBaja:
+            st.info("No hay otros empleados disponibles para dar de baja.")
+        else:
+            mapa = dfEmp.set_index("id_empleado").to_dict("index")
+            st.markdown("""
+                <div class="caja-baja">
+                    <div class="tarjeta-kpi-titulo">Control de bajas de personal</div>
+                    <div class="dato-item">
+                        Puedes <strong>desactivar el turno</strong> para conservar su historial de ventas, o <strong>eliminar definitivamente</strong> si el empleado aún no tiene pedidos registrados.
+                    </div>
+                </div>
+            """, unsafe_allow_html=True)
+            st.markdown("<br>", unsafe_allow_html=True)
+
+            idDel = st.selectbox("Selecciona empleado:", options=idsBaja, format_func=lambda i: f"#{i} · {mapa[i]['primer_nombre']} {mapa[i]['apellidop']} ({mapa[i]['curp']})")
+            b1, b2 = st.columns(2)
+            with b1:
+                if st.button("Desactivar turno", type="secondary", use_container_width=True):
+                    try:
+                        with engine.begin() as conn:
+                            conn.execute(text("UPDATE public.empleados SET activo = false WHERE id_empleado = :id;"), {"id": int(idDel)})
+                        st.success("Empleado desactivado.")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Error al desactivar: {error_pg(e)}")
+            with b2:
+                if st.button("Eliminar definitivamente", type="primary", use_container_width=True):
+                    try:
+                        curpDel = mapa[idDel]["curp"]
+                        with engine.begin() as conn:
+                            conn.execute(text("DELETE FROM public.empleados WHERE id_empleado = :id;"), {"id": int(idDel)})
+                            conn.execute(text("DELETE FROM public.persona WHERE curp = :curp;"), {"curp": curpDel})
+                        st.success("Empleado eliminado.")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"No se pudo eliminar: {error_pg(e)}")
+
+
+def mostrar_panel_cafeteria(engine, usuario: dict):
+    """Arma la barra lateral y muestra las pestañas que le tocan segun el puesto"""
+    st.markdown(estiloCafe, unsafe_allow_html=True)
+    rol = str(usuario.get("rol") or "").strip().lower()
+    fechaHoy = datetime.now().strftime("%d/%m/%Y")
+    extrasMenu = _cargar_extras_bd(engine)
+
+    with st.sidebar:
+        if rutaLogo.exists():
+            _, colImg, _ = st.columns([0.5, 9, 0.5])
+            with colImg:
+                st.image(str(rutaLogo), width=190)
+
+        st.markdown(
+            f"""
+            <div class="tarjeta-sesion">
+                <div class="badge-rol">{rol}</div>
+                <div style="font-size:16px;font-weight:700;color:#3E2723;margin-bottom:6px;">
+                    {usuario['nombre']}
+                </div>
+                <div class="dato-item"><strong>CURP:</strong> {usuario['curp']}</div>
+                <div class="dato-item"><strong>ID Empleado:</strong> #{usuario['id_empleado']}</div>
+                <div class="dato-item"><strong>Fecha:</strong> {fechaHoy}</div>
+                <div class="dato-item"><strong>Turno:</strong> Activo</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        st.markdown("#### Panel Operativo")
+        st.caption("• Catálogos: Calientes, Frías y Repostería")
+        st.caption("• Extras y notas por unidad en MongoDB")
+        st.caption("• Cobro, stock, CSV y tickets en PostgreSQL")
+
+        st.markdown("---")
+        if st.button("Cerrar sesión", use_container_width=True, key="btn_cerrar_sesion_side"):
+            st.session_state.usuario_logueado = None
+            st.session_state.pop("ticket_recien_cobrado", None)
+            st.session_state.pop("carrito_unidades", None)
+            st.rerun()
+
+    st.title("Cafetería Aromitz")
+    st.markdown(
+        f"""
+        <div class="cinta-usuario">
+            <span class="cinta-nombre">{usuario['nombre']}</span>
+            <span class="cinta-rol">{rol}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    if rol == "barista":
+        st.error("Acceso restringido: el rol **barista** no tiene acceso a este panel.")
+        st.info("Cierra sesión o ingresa con una cuenta autorizada (cajero, supervisor o gerente).")
+        return
+
+    if rol == "cajero":
+        tabPedidos, tabVentas = st.tabs(["Pedidos", "Ventas"])
+        with tabPedidos:
+            _apartado_pos(engine, usuario, extrasMenu)
+        with tabVentas:
+            _apartado_ventas(engine, usuario, extrasMenu)
+
+    elif rol == "supervisor":
+        tabPedidos, tabVentas, tabProductos = st.tabs(["Pedidos", "Ventas", "Productos"])
+        with tabPedidos:
+            _apartado_pos(engine, usuario, extrasMenu)
+        with tabVentas:
+            _apartado_ventas(engine, usuario, extrasMenu)
+        with tabProductos:
+            _vista_productos(engine)
+
+    elif rol == "gerente":
+        tPedidos, tVentasCajero, tVentas, tProd, tEmp = st.tabs(
+            ["Pedidos", "Ventas", "Ventas e Ingresos", "Productos", "Empleados"]
+        )
+        with tPedidos:
+            _apartado_pos(engine, usuario, extrasMenu)
+        with tVentasCajero:
+            _apartado_ventas(engine, usuario, extrasMenu)
+        with tVentas:
+            _vista_ventas(engine)
+        with tProd:
+            _vista_productos(engine)
+        with tEmp:
+            _vista_empleados(engine, usuario)
+
+    else:
+        st.warning(f"El rol '{rol}' no tiene permisos asignados en este módulo.")
