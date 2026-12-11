@@ -8,7 +8,9 @@ import uuid
 import pandas as pd
 import plotly.express as px
 from pymongo import MongoClient
+from pymongo.errors import PyMongoError
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -75,6 +77,15 @@ estiloCafe = """
     box-shadow: 0 3px 10px rgba(62, 39, 35, 0.04);
 }
 
+.card-prod-pills {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+    flex-wrap: wrap;
+}
+
 .pill-cat {
     display: inline-block;
     font-size: 11px;
@@ -83,7 +94,17 @@ estiloCafe = """
     background-color: #F3EAE0;
     padding: 2px 8px;
     border-radius: 999px;
-    margin-bottom: 4px;
+}
+
+.pill-top-verde {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #1B5E20;
+    background-color: #E8F5E9;
+    border: 1px solid #A5D6A7;
+    padding: 2px 8px;
+    border-radius: 999px;
 }
 
 .card-prod-titulo {
@@ -160,6 +181,16 @@ estiloCafe = """
     margin: 2px 0 6px 0;
 }
 
+.resumen-extra-chip {
+    font-size: 12px;
+    color: #5D4037;
+    background-color: #F6EFE6;
+    border-left: 3px solid #C87D55;
+    border-radius: 6px;
+    padding: 4px 9px;
+    margin: 4px 0 6px 0;
+}
+
 .fila-resumen {
     display: flex;
     justify-content: space-between;
@@ -228,6 +259,69 @@ estiloCafe = """
     font-weight: 600;
 }
 
+.podio-card-oro {
+    background: linear-gradient(135deg, #FFFDFB 0%, #F7EDE0 100%);
+    border: 1px solid #D9B99B;
+    border-left: 5px solid #C87D55;
+    border-radius: 16px;
+    padding: 16px 20px;
+    box-shadow: 0 4px 14px rgba(62, 39, 35, 0.05);
+}
+
+.podio-card-plata {
+    background: linear-gradient(135deg, #FFFDFB 0%, #F3EFEA 100%);
+    border: 1px solid #DDD2C5;
+    border-left: 5px solid #8D6E63;
+    border-radius: 16px;
+    padding: 16px 20px;
+    box-shadow: 0 4px 14px rgba(62, 39, 35, 0.04);
+}
+
+.podio-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+}
+
+.podio-badge-oro {
+    background-color: #5D4037;
+    color: #FFFDFB;
+}
+
+.podio-badge-plata {
+    background-color: #EFE5D8;
+    color: #4E342E;
+}
+
+.podio-nombre {
+    font-size: 19px;
+    font-weight: 800;
+    color: #3E2723;
+    margin: 0 0 2px 0;
+}
+
+.podio-rol {
+    font-size: 12.5px;
+    color: #795548;
+    text-transform: capitalize;
+    margin-bottom: 10px;
+}
+
+.podio-metricas {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-top: 1px dashed #DFCBB9;
+    padding-top: 8px;
+    font-size: 13px;
+    color: #4E342E;
+}
+
 .ventas-board {
     background-color: #FFFDFB;
     border: 1px solid #E5D9C9;
@@ -271,14 +365,64 @@ estiloCafe = """
     padding-left: 10px;
 }
 
-.pill-estado-ok {
+.pill-estado-ok,
+.badge-pagado {
     display: inline-block;
     background-color: #E8F5E9;
     color: #2E7D32;
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 700;
     padding: 3px 10px;
     border-radius: 999px;
+}
+
+.pill-inactivo {
+    display: inline-block;
+    background-color: #FBE9E7;
+    color: #B71C1C;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+}
+
+.emp-board {
+    background-color: #FFFDFB;
+    border: 1px solid #E5D9C9;
+    border-radius: 16px;
+    padding: 8px 16px;
+    box-shadow: 0 4px 14px rgba(62, 39, 35, 0.04);
+    overflow-x: auto;
+}
+
+.emp-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    color: #3E2723;
+}
+
+.emp-table th {
+    text-align: left;
+    padding: 11px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #8D6E63;
+    border-bottom: 2px solid #EFE5D8;
+}
+
+.emp-table td {
+    padding: 11px 10px;
+    border-bottom: 1px solid #F5EDE3;
+    vertical-align: middle;
+}
+
+.emp-table tr:last-child td {
+    border-bottom: none;
+}
+
+.emp-table tr:hover td {
+    background-color: #FAF4EC;
 }
 
 .confirm-eliminar-box {
@@ -372,7 +516,6 @@ estiloCafe = """
     font-size: 14px;
 }
 
-
 .detalle-total-fila {
     display: flex;
     justify-content: space-between;
@@ -381,16 +524,6 @@ estiloCafe = """
     color: #3E2723;
     padding-top: 12px;
     margin-top: 4px;
-}
-
-.badge-pagado {
-    display: inline-block;
-    background-color: #E8F5E9;
-    color: #2E7D32;
-    font-size: 12px;
-    font-weight: 700;
-    padding: 4px 10px;
-    border-radius: 999px;
 }
 
 [data-baseweb="tag"] {
@@ -542,7 +675,6 @@ estiloCafe = """
     color: #A65E3E;
 }
 
-
 .nombre-ficha {
     font-size: 16px;
     font-weight: 700;
@@ -595,9 +727,11 @@ h1, h2, h3, h4 {
     font-weight: 700;
 }
 
-.stButton > button {
+.stButton > button,
+.stDownloadButton > button {
     border-radius: 10px;
-    min-height: 36px;
+    height: 38px;
+    min-height: 38px;
 }
 
 .stButton > button[kind="primary"],
@@ -614,7 +748,8 @@ h1, h2, h3, h4 {
 }
 
 .stButton > button[kind="secondary"],
-.stFormSubmitButton > button[kind="secondary"] {
+.stFormSubmitButton > button[kind="secondary"],
+.stDownloadButton > button {
     background-color: #FFFDFB !important;
     color: #4E342E !important;
     border: 1px solid #CBB9A6 !important;
@@ -634,8 +769,8 @@ extrasRespaldo = {
 
 # Etiquetas legibles para los titulos de cada categoria del menu
 menuLabels = {
-    "bebida_caliente": "Bebidas Calientes",
-    "bebida_fria": "Bebidas Frías",
+    "bebida_caliente": "Café Caliente",
+    "bebida_fria": "Café Frío",
     "reposteria": "Repostería",
 }
 
@@ -652,6 +787,8 @@ tablaPorMenu = {
     "bebida_fria": "bebidas_frias",
     "reposteria": "reposteria",
 }
+
+tablasValidas = {"bebidas_calientes", "bebidas_frias", "reposteria", "pedidos", "detalle_pedido", "empleados"}
 
 # Nombres de fotos que coinciden con cada clave de producto
 imagenesPorClave = {
@@ -691,7 +828,6 @@ imagenesPorClave = {
 def _estilizar_tabla(tabla: pd.DataFrame):
     """Pinta las filas alternadas en tonos claros para que se lean mejor"""
     def color_filas(fila):
-        # Alternamos el color segun si el renglon es par o impar
         fondo = "#FFFDFB" if fila.name % 2 == 0 else "#F7EFE8"
         return [f"background-color:{fondo};color:#3B2820;"] * len(fila)
 
@@ -717,7 +853,6 @@ def mongo_col():
     bd = "cafeteria_bd"
     col = "extras_pedidos"
     try:
-        # Si hay configuracion guardada en secrets la tomamos de ahi
         cfg = st.secrets.get("mongodb", {})
         uri = cfg.get("uri", uri)
         bd = cfg.get("database", bd)
@@ -725,7 +860,6 @@ def mongo_col():
     except Exception:
         pass
 
-    # Validamos que el servidor responda antes de devolver la coleccion
     cliente = MongoClient(uri, serverSelectionTimeoutMS=2500)
     cliente.admin.command("ping")
     return cliente, cliente[bd][col]
@@ -744,7 +878,6 @@ def _separar_extras_y_nota(texto: str) -> tuple[list[str], str]:
         t = tramo.strip()
         if not t:
             continue
-        # Detectamos si el pedazo empieza con la palabra nota
         mNota = re.match(r"^(?:nota|notas)\s*:\s*(.*)$", t, flags=re.IGNORECASE)
         if mNota:
             nt = mNota.group(1).strip()
@@ -763,11 +896,9 @@ def _parsear_extra_texto(texto_extra: str) -> tuple[str, float] | None:
         return None
 
     s = extrasLimpios[0].strip()
-    # Ignoramos valores que sean unicamente numeros o simbolos de moneda
     if not s or re.fullmatch(r"[\$+\-\s]*[0-9]+(?:[.,][0-9]+)?", s):
         return None
 
-    # Buscamos el patron "Nombre (+$precio)" al final de la cadena
     m = re.match(r"^(.*?)\s*\(\s*\+?\s*\$?\s*([0-9]+(?:[.,][0-9]+)?)\s*\)\s*$", s)
     if m:
         nombre = m.group(1).strip()
@@ -786,13 +917,11 @@ def _registrar_extra_en_mapa(mapa: dict[str, dict], nombre: str, precio: float):
     if not nombreLimpio or re.fullmatch(r"[\$+\-\s]*[0-9]+(?:[.,][0-9]+)?", nombreLimpio):
         return
 
-    # Formateamos el nombre con mayuscula inicial y armamos su etiqueta con precio
     precioVal = round(float(precio or 0.0), 2)
     nombreFmt = nombreLimpio[0].upper() + nombreLimpio[1:] if nombreLimpio.islower() else nombreLimpio
     precioStr = f"{precioVal:g}" if precioVal % 1 == 0 else f"{precioVal:.2f}"
     label = f"{nombreFmt} (+${precioStr})"
 
-    # Si ya estaba sin precio y ahora llega con precio actualizamos ese mismo extra
     for kExist, vExist in list(mapa.items()):
         if vExist["nombre"].strip().lower() == nombreLimpio.lower():
             if precioVal > 0 and vExist["precio"] == 0:
@@ -803,54 +932,62 @@ def _registrar_extra_en_mapa(mapa: dict[str, dict], nombre: str, precio: float):
     mapa[label] = {"nombre": nombreFmt, "precio": precioVal}
 
 
-def _cargar_extras_bd(engine) -> dict[str, dict]:
+def _extraer_extras_documento(doc: dict, mapa: dict[str, dict]) -> tuple[set[str], str]:
+    """Lee extras y notas desde documentos nuevos o historicos en MongoDB"""
+    encontrados = set()
+    nota = str(doc.get("notas_extra") or "")
+
+    if doc.get("detalle_extras_mongo"):
+        exList, ntDet = _separar_extras_y_nota(str(doc["detalle_extras_mongo"]))
+        if ntDet and not nota:
+            nota = ntDet
+        for parte in exList:
+            parsed = _parsear_extra_texto(parte)
+            if parsed:
+                encontrados.add(parsed[0].strip().lower())
+                _registrar_extra_en_mapa(mapa, parsed[0], parsed[1])
+
+    for ex in doc.get("extras_detalle") or []:
+        if isinstance(ex, dict) and ex.get("nombre"):
+            exLim, _ = _separar_extras_y_nota(str(ex["nombre"]))
+            if exLim:
+                encontrados.add(exLim[0].strip().lower())
+                _registrar_extra_en_mapa(mapa, exLim[0], float(ex.get("precio") or 0.0))
+
+    for exS in doc.get("extras") or []:
+        exList, ntS = _separar_extras_y_nota(str(exS))
+        if ntS and not nota:
+            nota = ntS
+        for parte in exList:
+            parsed = _parsear_extra_texto(parte)
+            if parsed:
+                encontrados.add(parsed[0].strip().lower())
+                _registrar_extra_en_mapa(mapa, parsed[0], parsed[1])
+
+    return encontrados, nota
+
+
+@st.cache_data(ttl=45, show_spinner=False)
+def _cargar_extras_bd(_engine) -> dict[str, dict]:
     """Revisa mongo, postgres y el csv para armar la lista de extras disponibles"""
     mapa: dict[str, dict] = {}
 
-    # 1. Recolectamos extras guardados en los documentos de MongoDB
     cliente = None
     try:
         cliente, col = mongo_col()
         for doc in col.find({}, {"_id": 0, "detalle_extras_mongo": 1, "extras_detalle": 1, "extras": 1, "unidades": 1}):
-            detStr = doc.get("detalle_extras_mongo")
-            if detStr:
-                exList, _ = _separar_extras_y_nota(str(detStr))
-                for parte in exList:
-                    parsed = _parsear_extra_texto(parte)
-                    if parsed:
-                        _registrar_extra_en_mapa(mapa, parsed[0], parsed[1])
-
-            for ex in doc.get("extras_detalle") or []:
-                if isinstance(ex, dict) and ex.get("nombre"):
-                    _registrar_extra_en_mapa(mapa, str(ex["nombre"]), float(ex.get("precio") or 0.0))
-
-            for exS in doc.get("extras") or []:
-                exList, _ = _separar_extras_y_nota(str(exS))
-                for parte in exList:
-                    parsed = _parsear_extra_texto(parte)
-                    if parsed:
-                        _registrar_extra_en_mapa(mapa, parsed[0], parsed[1])
-
+            _extraer_extras_documento(doc, mapa)
             for uM in doc.get("unidades") or []:
                 if isinstance(uM, dict):
-                    if uM.get("detalle_extras_mongo"):
-                        exList, _ = _separar_extras_y_nota(str(uM["detalle_extras_mongo"]))
-                        for parte in exList:
-                            parsed = _parsear_extra_texto(parte)
-                            if parsed:
-                                _registrar_extra_en_mapa(mapa, parsed[0], parsed[1])
-                    for ex in uM.get("extras_detalle") or []:
-                        if isinstance(ex, dict) and ex.get("nombre"):
-                            _registrar_extra_en_mapa(mapa, str(ex["nombre"]), float(ex.get("precio") or 0.0))
-    except Exception:
+                    _extraer_extras_documento(uM, mapa)
+    except PyMongoError:
         pass
     finally:
         if cliente is not None:
             cliente.close()
 
-    # 2. Complementamos con columnas de detalle de extras en PostgreSQL si existen
     try:
-        with engine.connect() as conn:
+        with _engine.connect() as conn:
             colsExtra = conn.execute(
                 text("""
                     SELECT table_name, column_name
@@ -861,6 +998,8 @@ def _cargar_extras_bd(engine) -> dict[str, dict]:
                 """)
             ).fetchall()
             for tName, cName in colsExtra:
+                if tName not in tablasValidas:
+                    continue
                 vals = conn.execute(
                     text(f'SELECT DISTINCT "{cName}"::text FROM public."{tName}" WHERE "{cName}" IS NOT NULL LIMIT 500;')
                 ).scalars().all()
@@ -870,10 +1009,9 @@ def _cargar_extras_bd(engine) -> dict[str, dict]:
                         parsed = _parsear_extra_texto(parte)
                         if parsed:
                             _registrar_extra_en_mapa(mapa, parsed[0], parsed[1])
-    except Exception:
+    except SQLAlchemyError:
         pass
 
-    # 3. Revisamos el archivo CSV historico para no perder extras previos
     if rutaCsv.exists():
         try:
             dfC = _leer_csv_seguro(rutaCsv)
@@ -887,10 +1025,15 @@ def _cargar_extras_bd(engine) -> dict[str, dict]:
         except Exception:
             pass
 
-    # Si ninguna fuente devolvio extras usamos el catalogo fijo de respaldo
-    if not mapa:
-        return dict(extrasRespaldo)
-    return mapa
+    return mapa if mapa else dict(extrasRespaldo)
+
+
+def _formatear_detalle_mongo(extras: list[dict], notas: str) -> str | None:
+    """Serializa extras y notas en formato compacto para respaldo"""
+    partes = [f"{ex['nombre'].lower()} (+{float(ex['precio']):.2f})" for ex in extras]
+    if (notas or "").strip():
+        partes.append(f"nota: {notas.strip()}")
+    return "|".join(partes) if partes else None
 
 
 def _buscar_imagen_producto(menu: str, clave: str | None, id_item: int) -> Path | None:
@@ -904,7 +1047,6 @@ def _buscar_imagen_producto(menu: str, clave: str | None, id_item: int) -> Path 
                 bases.append(imagenesPorClave[cStr.lower()])
             bases.extend([cStr, cStr.lower(), cStr.replace("-", "_")])
 
-        # Probamos primero coincidencias directas por clave, menu o id
         bases.extend([f"{menu}_{id_item}", str(id_item)])
         for base in bases:
             for ext in exts:
@@ -912,7 +1054,6 @@ def _buscar_imagen_producto(menu: str, clave: str | None, id_item: int) -> Path 
                 if ruta.exists():
                     return ruta
 
-        # Intentamos comparar ignorando guiones y mayusculas por si el archivo tiene otro formato
         normalizadoTarget = "".join(
             ch for ch in (imagenesPorClave.get(str(clave).strip().lower(), "") or str(clave or "")).lower()
             if ch.isalnum()
@@ -924,10 +1065,7 @@ def _buscar_imagen_producto(menu: str, clave: str | None, id_item: int) -> Path 
                     if limpio == normalizadoTarget:
                         return archivo
 
-    # Si no se encontro foto especifica devolvemos el logo general
-    if rutaLogo.exists():
-        return rutaLogo
-    return None
+    return rutaLogo if rutaLogo.exists() else None
 
 
 @st.cache_data(show_spinner=False)
@@ -937,21 +1075,13 @@ def _imagen_html(ruta_str: str | None, alto: int = 185) -> str:
         f"width:100%;height:{alto}px;object-fit:cover;object-position:center;"
         "border-radius:12px;border:1px solid #E5D9C9;display:block;"
     )
-    if not ruta_str:
+    if not ruta_str or not Path(ruta_str).exists():
         return (
             f"<div style='width:100%;height:{alto}px;background:#EFE8DF;border-radius:12px;"
             "border:1px solid #E5D9C9;display:flex;align-items:center;justify-content:center;"
             "color:#6D4C41;font-size:13px;'>Sin imagen</div>"
         )
     rutaImg = Path(ruta_str)
-    if not rutaImg.exists():
-        return (
-            f"<div style='width:100%;height:{alto}px;background:#EFE8DF;border-radius:12px;"
-            "border:1px solid #E5D9C9;display:flex;align-items:center;justify-content:center;"
-            "color:#6D4C41;font-size:13px;'>Sin imagen</div>"
-        )
-
-    # Convertimos la imagen a base64 para incrustarla directo en el HTML de la tarjeta
     ext = rutaImg.suffix.lower().lstrip(".")
     mime = "jpeg" if ext in {"jpg", "jpeg"} else ext
     b64 = base64.b64encode(rutaImg.read_bytes()).decode("ascii")
@@ -969,35 +1099,30 @@ def _leer_csv_seguro(ruta: Path) -> pd.DataFrame:
     return pd.read_csv(StringIO(raw.decode("utf-8", errors="replace")))
 
 
-def _siguiente_id_y_clave_producto(engine, categoria: str) -> tuple[int, str]:
+def _siguiente_id_y_clave_producto(conn, categoria: str) -> tuple[int, str]:
     """Calcula el siguiente id y la siguiente clave para un producto nuevo"""
     configCat = {
         "bebida_caliente": ("public.bebidas_calientes", "id_bebida_caliente", "cal"),
-        "bebida_fria": ("public.bebidas_frias", "id_bebida_fria", "FRI"),
-        "reposteria": ("public.reposteria", "id_reposteria", "REP"),
+        "bebida_fria": ("public.bebidas_frias", "id_bebida_fria", "fri"),
+        "reposteria": ("public.reposteria", "id_reposteria", "rep"),
     }
     tabla, colId, prefijo = configCat.get(
         categoria, ("public.bebidas_calientes", "id_bebida_caliente", "cal")
     )
 
-    maxId = 0
+    idDb = conn.execute(text(f"SELECT COALESCE(MAX({colId}), 0) FROM {tabla};")).scalar_one()
+    maxId = int(idDb or 0)
     maxNumClave = 0
 
-    # Consultamos el maximo ID y el numero mas alto en las claves existentes de esa tabla
-    with engine.connect() as conn:
-        idDb = conn.execute(text(f"SELECT COALESCE(MAX({colId}), 0) FROM {tabla};")).scalar_one()
-        maxId = int(idDb or 0)
-
-        clavesDb = conn.execute(text(f"SELECT clave FROM {tabla} WHERE clave IS NOT NULL;")).scalars().all()
-        for cl in clavesDb:
-            m = re.search(r"(\d+)$", str(cl).strip())
-            if m:
-                maxNumClave = max(maxNumClave, int(m.group(1)))
+    clavesDb = conn.execute(text(f"SELECT clave FROM {tabla} WHERE clave IS NOT NULL;")).scalars().all()
+    for cl in clavesDb:
+        m = re.search(r"(\d+)$", str(cl).strip())
+        if m:
+            maxNumClave = max(maxNumClave, int(m.group(1)))
 
     siguienteId = maxId + 1
     siguienteNum = max(maxNumClave, maxId) + 1
-    siguienteClave = f"{prefijo}-{siguienteNum:03d}"
-    return siguienteId, siguienteClave
+    return siguienteId, f"{prefijo}-{siguienteNum:03d}"
 
 
 def _siguiente_id_mongo(engine) -> str:
@@ -1005,47 +1130,30 @@ def _siguiente_id_mongo(engine) -> str:
     maxNum = 199
     patronExt = re.compile(r"^ext_(\d+)", flags=re.IGNORECASE)
 
-    # Revisamos primero los identificadores registrados en PostgreSQL
     try:
         with engine.connect() as conn:
             idsPg = conn.execute(
                 text("SELECT DISTINCT id_mongo FROM public.detalle_pedido WHERE id_mongo IS NOT NULL;")
             ).scalars().all()
             for rawId in idsPg:
-                baseId = str(rawId).strip().split("#")[0]
-                m = patronExt.match(baseId)
+                m = patronExt.match(str(rawId).strip().split("#")[0])
                 if m:
                     maxNum = max(maxNum, int(m.group(1)))
-    except Exception:
+    except SQLAlchemyError:
         pass
 
-    # Revisamos tambien los documentos existentes en MongoDB
     cliente = None
     try:
         cliente, col = mongo_col()
         for doc in col.find({}, {"_id": 0, "id_mongo": 1}):
-            baseId = str(doc.get("id_mongo") or "").strip().split("#")[0]
-            m = patronExt.match(baseId)
+            m = patronExt.match(str(doc.get("id_mongo") or "").strip().split("#")[0])
             if m:
                 maxNum = max(maxNum, int(m.group(1)))
-    except Exception:
+    except PyMongoError:
         pass
     finally:
         if cliente is not None:
             cliente.close()
-
-    # Por ultimo verificamos el CSV para evitar colisiones de folio externo
-    if rutaCsv.exists():
-        try:
-            dfC = _leer_csv_seguro(rutaCsv)
-            if "id_mongo" in dfC.columns:
-                for rawId in dfC["id_mongo"].dropna().unique():
-                    baseId = str(rawId).strip().split("#")[0]
-                    m = patronExt.match(baseId)
-                    if m:
-                        maxNum = max(maxNum, int(m.group(1)))
-        except Exception:
-            pass
 
     return f"ext_{maxNum + 1}"
 
@@ -1053,7 +1161,6 @@ def _siguiente_id_mongo(engine) -> str:
 def _siguiente_folio(engine) -> str:
     """Revisa folios existentes y arma el siguiente ticket consecutivo"""
     maxNum = 0
-    # Buscamos el consecutivo mas alto en la tabla de pedidos
     try:
         with engine.connect() as conn:
             foliosPg = conn.execute(text("SELECT folio FROM public.pedidos;")).scalars().all()
@@ -1061,20 +1168,8 @@ def _siguiente_folio(engine) -> str:
                 m = re.search(r"(\d+)$", str(f or ""))
                 if m:
                     maxNum = max(maxNum, int(m.group(1)))
-    except Exception:
+    except SQLAlchemyError:
         pass
-
-    # Comparamos contra el CSV por si hay folios historicos cargados ahi
-    if rutaCsv.exists():
-        try:
-            dfC = _leer_csv_seguro(rutaCsv)
-            if "folio" in dfC.columns:
-                for f in dfC["folio"].dropna().unique():
-                    m = re.search(r"(\d+)$", str(f))
-                    if m:
-                        maxNum = max(maxNum, int(m.group(1)))
-        except Exception:
-            pass
 
     return f"tkt-{maxNum + 1:04d}"
 
@@ -1089,12 +1184,10 @@ def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, un
         columnas = list(dfCsv.columns)
 
         with engine.connect() as conn:
-            # Obtenemos los datos completos del empleado que cobro la venta
             emp = conn.execute(
                 text("""
                     SELECT
-                        e.id_empleado,
-                        e.curp,
+                        e.id_empleado, e.curp,
                         (e.nombre).primer_nombre AS primer_nombre,
                         (e.nombre).apellidop AS apellidop,
                         (e.nombre).apellidom AS apellidom,
@@ -1102,10 +1195,7 @@ def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, un
                         (e.direccion).numero AS numero,
                         (e.direccion).colonia AS colonia,
                         (e.direccion).ciudad AS ciudad,
-                        e.rol,
-                        e.salario,
-                        e.id_supervisor,
-                        e.activo
+                        e.rol, e.salario, e.id_supervisor, e.activo
                     FROM public.empleados e
                     WHERE e.id_empleado = :id_emp
                     LIMIT 1;
@@ -1113,50 +1203,28 @@ def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, un
                 {"id_emp": int(usuario["id_empleado"])},
             ).mappings().first()
 
+            colsIdMenu = {
+                "bebida_caliente": ("public.bebidas_calientes", "id_bebida_caliente"),
+                "bebida_fria": ("public.bebidas_frias", "id_bebida_fria"),
+                "reposteria": ("public.reposteria", "id_reposteria"),
+            }
+
             nuevasFilas = []
             for idxU, u in enumerate(unidades, start=1):
                 menu = u["menu"]
                 idItem = int(u["id_item"])
-                prodMeta = {}
+                tablaSql, colIdSql = colsIdMenu[menu]
+                rowP = conn.execute(
+                    text(f"SELECT * FROM {tablaSql} WHERE {colIdSql} = :id;"),
+                    {"id": idItem},
+                ).mappings().first()
+                prodMeta = dict(rowP) if rowP else {}
 
-                # Consultamos los atributos especificos del producto segun su categoria
-                if menu == "bebida_caliente":
-                    rowP = conn.execute(
-                        text("SELECT clave, nombre, precio_base, stock_unidades, temp_servido_c, lleva_vaporizador FROM public.bebidas_calientes WHERE id_bebida_caliente = :id;"),
-                        {"id": idItem},
-                    ).mappings().first()
-                    if rowP:
-                        prodMeta = dict(rowP)
-                elif menu == "bebida_fria":
-                    rowP = conn.execute(
-                        text("SELECT clave, nombre, precio_base, stock_unidades, tipo_hielo, vaso_oz FROM public.bebidas_frias WHERE id_bebida_fria = :id;"),
-                        {"id": idItem},
-                    ).mappings().first()
-                    if rowP:
-                        prodMeta = dict(rowP)
-                elif menu == "reposteria":
-                    rowP = conn.execute(
-                        text("SELECT clave, nombre, precio_base, stock_unidades, porcion_gramos, requiere_horneado FROM public.reposteria WHERE id_reposteria = :id;"),
-                        {"id": idItem},
-                    ).mappings().first()
-                    if rowP:
-                        prodMeta = dict(rowP)
-
-                extrasTxtParts = [f"{ex['nombre'].lower()} (+{ex['precio']:.2f})" for ex in u.get("extras", [])]
-                if u.get("notas"):
-                    extrasTxtParts.append(f"nota: {u['notas']}")
-                detalleMongoStr = "|".join(extrasTxtParts) if extrasTxtParts else None
-
-                cant = 1
                 pUnit = float(u["precio"])
                 exUnit = round(sum(float(x["precio"]) for x in u.get("extras", [])), 2)
-                subBase = round(pUnit * cant, 2)
-                subEx = round(exUnit * cant, 2)
-                subLin = round(subBase + subEx, 2)
-                # Si van varias unidades en el mismo ticket les ponemos sufijo para distinguirlas
+                subLin = round(pUnit + exUnit, 2)
                 refMongoU = f"{id_mongo}#{idxU}" if id_mongo and len(unidades) > 1 else id_mongo
 
-                # Construimos el renglon respetando las columnas exactas del CSV
                 fila = {c: None for c in columnas}
                 datosBase = {
                     "folio": folio,
@@ -1187,14 +1255,14 @@ def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, un
                     "vaso_oz": prodMeta.get("vaso_oz"),
                     "porcion_gramos": prodMeta.get("porcion_gramos"),
                     "requiere_horneado": prodMeta.get("requiere_horneado"),
-                    "cantidad": cant,
+                    "cantidad": 1,
                     "precio_base_unitario": pUnit,
                     "costo_extras_unitario": exUnit,
-                    "subtotal_base": subBase,
-                    "subtotal_extras": subEx,
+                    "subtotal_base": pUnit,
+                    "subtotal_extras": exUnit,
                     "subtotal_linea": subLin,
                     "id_mongo": refMongoU,
-                    "detalle_extras_mongo": detalleMongoStr,
+                    "detalle_extras_mongo": _formatear_detalle_mongo(u.get("extras", []), u.get("notas", "")),
                 }
                 for k, v in datosBase.items():
                     if k in fila:
@@ -1204,8 +1272,8 @@ def _sincronizar_csv_alta(engine, usuario: dict, folio: str, fecha_hora: str, un
         if nuevasFilas:
             dfActualizado = pd.concat([dfCsv, pd.DataFrame(nuevasFilas)], ignore_index=True)
             dfActualizado.to_csv(rutaCsv, index=False, encoding="utf-8-sig")
-    except Exception:
-        pass
+    except Exception as exc:
+        st.warning(f"Venta guardada en BD, pero no se pudo actualizar el CSV: {exc}")
 
 
 def _sincronizar_csv_edicion_unidades(folio: str, id_mongo: str | None, ediciones_por_fila: list[dict]):
@@ -1218,21 +1286,9 @@ def _sincronizar_csv_edicion_unidades(folio: str, id_mongo: str | None, edicione
             return
 
         indicesFolio = dfCsv[dfCsv["folio"].astype(str) == str(folio)].index.tolist()
-        if not indicesFolio:
-            return
-
-        # Recorremos cada fila del folio en el CSV y recalculamos subtotales y extras
         for pos, idxCsv in enumerate(indicesFolio):
             ed = ediciones_por_fila[pos] if pos < len(ediciones_por_fila) else ediciones_por_fila[-1]
-            extrasObjs = ed["extras_objs"]
-            notaTxt = (ed.get("notas") or "").strip()
-            exUnit = round(sum(float(x["precio"]) for x in extrasObjs), 2)
-
-            extrasTxtParts = [f"{ex['nombre'].lower()} (+{ex['precio']:.2f})" for ex in extrasObjs]
-            if notaTxt:
-                extrasTxtParts.append(f"nota: {notaTxt}")
-            detalleStr = "|".join(extrasTxtParts) if extrasTxtParts else None
-
+            exUnit = round(sum(float(x["precio"]) for x in ed["extras_objs"]), 2)
             cant = int(pd.to_numeric(dfCsv.at[idxCsv, "cantidad"], errors="coerce") or 1)
             subB = float(pd.to_numeric(dfCsv.at[idxCsv, "subtotal_base"], errors="coerce") or 0.0)
             subE = round(exUnit * cant, 2)
@@ -1244,15 +1300,13 @@ def _sincronizar_csv_edicion_unidades(folio: str, id_mongo: str | None, edicione
             if "subtotal_linea" in dfCsv.columns:
                 dfCsv.at[idxCsv, "subtotal_linea"] = round(subB + subE, 2)
             if "id_mongo" in dfCsv.columns and id_mongo:
-                dfCsv.at[idxCsv, "id_mongo"] = (
-                    f"{id_mongo}#{pos + 1}" if len(indicesFolio) > 1 else id_mongo
-                )
+                dfCsv.at[idxCsv, "id_mongo"] = f"{id_mongo}#{pos + 1}" if len(indicesFolio) > 1 else id_mongo
             if "detalle_extras_mongo" in dfCsv.columns:
-                dfCsv.at[idxCsv, "detalle_extras_mongo"] = detalleStr
+                dfCsv.at[idxCsv, "detalle_extras_mongo"] = _formatear_detalle_mongo(ed["extras_objs"], ed.get("notas", ""))
 
         dfCsv.to_csv(rutaCsv, index=False, encoding="utf-8-sig")
-    except Exception:
-        pass
+    except Exception as exc:
+        st.warning(f"Ticket actualizado en BD, pero falló sincronización CSV: {exc}")
 
 
 def _sincronizar_csv_baja(folio: str):
@@ -1261,49 +1315,26 @@ def _sincronizar_csv_baja(folio: str):
         return
     try:
         dfCsv = _leer_csv_seguro(rutaCsv)
-        if "folio" not in dfCsv.columns:
-            return
-        dfCsv = dfCsv[dfCsv["folio"].astype(str) != str(folio)].copy()
-        dfCsv.to_csv(rutaCsv, index=False, encoding="utf-8-sig")
-    except Exception:
-        pass
+        if "folio" in dfCsv.columns:
+            dfCsv[dfCsv["folio"].astype(str) != str(folio)].to_csv(rutaCsv, index=False, encoding="utf-8-sig")
+    except Exception as exc:
+        st.warning(f"Ticket eliminado en BD, pero falló sincronización CSV: {exc}")
 
 
 def _catalogo(engine, menu: str) -> pd.DataFrame:
     """Trae los productos de una sola seccion del menu"""
     consultas = {
         "bebida_caliente": """
-            SELECT
-                'bebida_caliente' AS tipo_menu,
-                id_bebida_caliente AS id_item,
-                clave,
-                nombre,
-                precio_base,
-                stock_unidades
-            FROM public.bebidas_calientes
-            ORDER BY id_bebida_caliente;
+            SELECT 'bebida_caliente' AS tipo_menu, id_bebida_caliente AS id_item, clave, nombre, precio_base, stock_unidades
+            FROM public.bebidas_calientes ORDER BY id_bebida_caliente;
         """,
         "bebida_fria": """
-            SELECT
-                'bebida_fria' AS tipo_menu,
-                id_bebida_fria AS id_item,
-                clave,
-                nombre,
-                precio_base,
-                stock_unidades
-            FROM public.bebidas_frias
-            ORDER BY id_bebida_fria;
+            SELECT 'bebida_fria' AS tipo_menu, id_bebida_fria AS id_item, clave, nombre, precio_base, stock_unidades
+            FROM public.bebidas_frias ORDER BY id_bebida_fria;
         """,
         "reposteria": """
-            SELECT
-                'reposteria' AS tipo_menu,
-                id_reposteria AS id_item,
-                clave,
-                nombre,
-                precio_base,
-                stock_unidades
-            FROM public.reposteria
-            ORDER BY id_reposteria;
+            SELECT 'reposteria' AS tipo_menu, id_reposteria AS id_item, clave, nombre, precio_base, stock_unidades
+            FROM public.reposteria ORDER BY id_reposteria;
         """,
     }
     with engine.connect() as conn:
@@ -1315,29 +1346,41 @@ def _catalogo_general(engine, filtro_menu: str = "todos") -> pd.DataFrame:
     if filtro_menu in menuLabels:
         return _catalogo(engine, filtro_menu)
     return pd.concat(
-        [
-            _catalogo(engine, "bebida_caliente"),
-            _catalogo(engine, "bebida_fria"),
-            _catalogo(engine, "reposteria"),
-        ],
+        [_catalogo(engine, "bebida_caliente"), _catalogo(engine, "bebida_fria"), _catalogo(engine, "reposteria")],
         ignore_index=True,
     )
+
+
+@st.cache_data(ttl=45, show_spinner=False)
+def _mapa_top10_productos(_engine) -> dict[tuple[str, int], int]:
+    """Consulta analitica OLAP con RANK() OVER (...) para etiquetar el Top 10 mas vendido"""
+    try:
+        with _engine.connect() as conn:
+            filas = conn.execute(
+                text("""
+                    SELECT
+                        d.tipo_menu,
+                        d.id_item,
+                        SUM(d.cantidad) AS total_vendido,
+                        RANK() OVER (ORDER BY SUM(d.cantidad) DESC, SUM(d.subtotal_linea) DESC) AS posicion
+                    FROM public.detalle_pedido d
+                    GROUP BY d.tipo_menu, d.id_item
+                    ORDER BY total_vendido DESC, SUM(d.subtotal_linea) DESC
+                    LIMIT 10;
+                """)
+            ).fetchall()
+            return {(str(r[0]), int(r[1])): idx for idx, r in enumerate(filas, start=1)}
+    except SQLAlchemyError:
+        return {}
 
 
 def _ticket(datos: dict) -> str:
     """Arma el texto del ticket listo para verse, descargarse o imprimirse"""
     bloquesItems = []
-    # Armamos el bloque visual de cada producto con sus extras y notas
     for it in datos["items"]:
-        lineasEx = ""
-        if it.get("extras"):
-            for ex in it["extras"]:
-                lineasEx += f"  + {ex['nombre']:<26} $ {ex['precio']:>6.2f}\n"
-        else:
-            lineasEx = "  (Sin extras)\n"
-
+        lineasEx = "".join(f"  + {ex['nombre']:<26} $ {ex['precio']:>6.2f}\n" for ex in it.get("extras", [])) or "  (Sin extras)\n"
         notasIt = (it.get("notas") or "").strip() or "Ninguna"
-        bloque = (
+        bloquesItems.append(
             f"Producto:   {it['producto']}\n"
             f"Categoría:  {it['menu']}\n"
             f"Cantidad:   {it['cantidad']} x ${it['precio']:.2f}\n"
@@ -1345,13 +1388,11 @@ def _ticket(datos: dict) -> str:
             f"{lineasEx}"
             f"Notas:      {notasIt}"
         )
-        bloquesItems.append(bloque)
 
     cuerpoItems = "\n----------------------------------------\n".join(bloquesItems)
-
     return (
         "========================================\n"
-        "        CAFETERÍA BDA - TICKET          \n"
+        "      CAFETERÍA AROMITZ - TICKET        \n"
         "========================================\n"
         f"Folio:      {datos['folio']}\n"
         f"Fecha:      {datos['fecha']}\n"
@@ -1373,19 +1414,13 @@ def _boton_imprimir_ticket(ticket_texto: str, key_sufijo: str):
     payload = json.dumps(ticket_texto)
     components.html(
         f"""
-        <div style="margin-top:0px;">
+        <html><body style="margin:0;padding:0;background:transparent;">
             <button id="btn_imp_{key_sufijo}" style="
-                width:100%;
-                height:38px;
-                background-color:#FFFDFB;
-                color:#4E342E;
-                border:1px solid #CBB9A6;
-                border-radius:10px;
-                font-weight:600;
-                font-size:14px;
-                cursor:pointer;
+                box-sizing:border-box;width:100%;height:38px;background-color:#FFFDFB;
+                color:#4E342E;border:1px solid #CBB9A6;border-radius:10px;
+                font-family:sans-serif;font-weight:600;font-size:14px;cursor:pointer;
+                display:flex;align-items:center;justify-content:center;
             ">Imprimir</button>
-        </div>
         <script>
             const btn = document.getElementById("btn_imp_{key_sufijo}");
             if (btn) {{
@@ -1407,8 +1442,9 @@ def _boton_imprimir_ticket(ticket_texto: str, key_sufijo: str):
                 }};
             }}
         </script>
+        </body></html>
         """,
-        height=40,
+        height=54,
     )
 
 
@@ -1422,13 +1458,8 @@ def _cobrar_unidades(engine, usuario: dict, unidades: list[dict]) -> dict:
     idMongo = _siguiente_id_mongo(engine)
 
     try:
-        # 1. Preparamos y guardamos en MongoDB el detalle de extras y notas por unidad
-        unidadesDoc = []
-        for idx, u in enumerate(unidades, start=1):
-            exParts = [f"{ex['nombre'].lower()} (+{float(ex['precio']):.2f})" for ex in u.get("extras", [])]
-            if (u.get("notas") or "").strip():
-                exParts.append(f"nota: {(u.get('notas') or '').strip()}")
-            unidadesDoc.append({
+        unidadesDoc = [
+            {
                 "num_unidad": idx,
                 "tipo_menu": u["menu"],
                 "id_item": int(u["id_item"]),
@@ -1436,8 +1467,10 @@ def _cobrar_unidades(engine, usuario: dict, unidades: list[dict]) -> dict:
                 "precio_base": float(u["precio"]),
                 "extras_detalle": u.get("extras", []),
                 "notas_extra": (u.get("notas") or "").strip(),
-                "detalle_extras_mongo": "|".join(exParts) if exParts else None,
-            })
+                "detalle_extras_mongo": _formatear_detalle_mongo(u.get("extras", []), u.get("notas", "")),
+            }
+            for idx, u in enumerate(unidades, start=1)
+        ]
 
         col.insert_one({
             "id_mongo": idMongo,
@@ -1452,77 +1485,47 @@ def _cobrar_unidades(engine, usuario: dict, unidades: list[dict]) -> dict:
 
         totalBase = 0.0
         totalExtras = 0.0
+        tablasStock = {
+            "bebida_caliente": ("public.bebidas_calientes", "id_bebida_caliente"),
+            "bebida_fria": ("public.bebidas_frias", "id_bebida_fria"),
+            "reposteria": ("public.reposteria", "id_reposteria"),
+        }
 
-        # 2. En transaccion de PostgreSQL descontamos stock y registramos pedido y detalle
         with engine.begin() as conn:
             for u in unidades:
                 menu = u["menu"]
                 idItem = int(u["id_item"])
                 precio = float(u["precio"])
                 exUnit = round(sum(float(x["precio"]) for x in u.get("extras", [])), 2)
+                tablaSql, colIdSql = tablasStock[menu]
 
-                # Bloqueamos la fila antes de restar para evitar que dos cobros choquen en el mismo producto
-                if menu == "bebida_caliente":
-                    row = conn.execute(
-                        text("SELECT stock_unidades FROM public.bebidas_calientes WHERE id_bebida_caliente = :id FOR UPDATE;"),
-                        {"id": idItem},
-                    ).first()
-                    if not row or int(row[0]) < 1:
-                        raise ValueError(f"Stock insuficiente para {u['producto']}.")
-                    conn.execute(
-                        text("UPDATE public.bebidas_calientes SET stock_unidades = stock_unidades - 1 WHERE id_bebida_caliente = :id;"),
-                        {"id": idItem},
-                    )
-                elif menu == "bebida_fria":
-                    row = conn.execute(
-                        text("SELECT stock_unidades FROM public.bebidas_frias WHERE id_bebida_fria = :id FOR UPDATE;"),
-                        {"id": idItem},
-                    ).first()
-                    if not row or int(row[0]) < 1:
-                        raise ValueError(f"Stock insuficiente para {u['producto']}.")
-                    conn.execute(
-                        text("UPDATE public.bebidas_frias SET stock_unidades = stock_unidades - 1 WHERE id_bebida_fria = :id;"),
-                        {"id": idItem},
-                    )
-                elif menu == "reposteria":
-                    row = conn.execute(
-                        text("SELECT stock_unidades FROM public.reposteria WHERE id_reposteria = :id FOR UPDATE;"),
-                        {"id": idItem},
-                    ).first()
-                    if not row or int(row[0]) < 1:
-                        raise ValueError(f"Stock insuficiente para {u['producto']}.")
-                    conn.execute(
-                        text("UPDATE public.reposteria SET stock_unidades = stock_unidades - 1 WHERE id_reposteria = :id;"),
-                        {"id": idItem},
-                    )
+                row = conn.execute(
+                    text(f"SELECT stock_unidades FROM {tablaSql} WHERE {colIdSql} = :id FOR UPDATE;"),
+                    {"id": idItem},
+                ).first()
+                if not row or int(row[0]) < 1:
+                    raise ValueError(f"Stock insuficiente para {u['producto']}.")
+                conn.execute(
+                    text(f"UPDATE {tablaSql} SET stock_unidades = stock_unidades - 1 WHERE {colIdSql} = :id;"),
+                    {"id": idItem},
+                )
 
                 totalBase = round(totalBase + precio, 2)
                 totalExtras = round(totalExtras + exUnit, 2)
 
             totalFinal = round(totalBase + totalExtras, 2)
-
-            # Insertamos la cabecera del pedido y recuperamos su id_pedido
-            resPed = conn.execute(
+            idPedido = int(conn.execute(
                 text("""
                     INSERT INTO public.pedidos (folio, id_empleado, total_base, total_extras, total_final)
                     VALUES (:folio, :id_emp, :t_base, :t_ex, :t_fin)
                     RETURNING id_pedido;
                 """),
-                {
-                    "folio": folio,
-                    "id_emp": idEmpleado,
-                    "t_base": totalBase,
-                    "t_ex": totalExtras,
-                    "t_fin": totalFinal,
-                },
-            )
-            idPedido = int(resPed.scalar_one())
+                {"folio": folio, "id_emp": idEmpleado, "t_base": totalBase, "t_ex": totalExtras, "t_fin": totalFinal},
+            ).scalar_one())
 
-            # Insertamos cada unidad cobrada en detalle_pedido enlazada con su id_mongo
             for idxU, u in enumerate(unidades, start=1):
                 precio = float(u["precio"])
                 exUnit = round(sum(float(x["precio"]) for x in u.get("extras", [])), 2)
-                subLin = round(precio + exUnit, 2)
                 refMongoU = f"{idMongo}#{idxU}" if len(unidades) > 1 else idMongo
 
                 conn.execute(
@@ -1548,21 +1551,19 @@ def _cobrar_unidades(engine, usuario: dict, unidades: list[dict]) -> dict:
                         "ex_unit": exUnit,
                         "sub_base": precio,
                         "sub_ex": exUnit,
-                        "sub_lin": subLin,
+                        "sub_lin": round(precio + exUnit, 2),
                         "id_mongo": refMongoU,
                     },
                 )
     except Exception:
-        # Si algo fallo despues de insertar en mongo borramos el documento para no dejar basura
         try:
             col.delete_one({"id_mongo": idMongo})
-        except Exception:
+        except PyMongoError:
             pass
         raise
     finally:
         cliente.close()
 
-    # 3. Actualizamos el respaldo CSV con las nuevas filas cobradas
     _sincronizar_csv_alta(engine, usuario, folio, fecha, unidades, idMongo)
 
     itemsTicket = [
@@ -1596,20 +1597,11 @@ def _consultar_ventas_cajero(engine, id_empleado: int) -> pd.DataFrame:
         return pd.read_sql(
             text("""
                 SELECT
-                    p.id_pedido,
-                    p.folio,
-                    p.fecha_hora,
-                    d.id_detalle,
-                    d.tipo_menu,
-                    d.id_item,
+                    p.id_pedido, p.folio, p.fecha_hora,
+                    d.id_detalle, d.tipo_menu, d.id_item,
                     COALESCE(bc.nombre, bf.nombre, rp.nombre, 'Ítem #' || d.id_item) AS producto,
-                    d.cantidad,
-                    d.precio_base_unitario,
-                    d.costo_extras_unitario,
-                    d.subtotal_base,
-                    d.subtotal_extras,
-                    d.subtotal_linea,
-                    d.id_mongo
+                    d.cantidad, d.precio_base_unitario, d.costo_extras_unitario,
+                    d.subtotal_base, d.subtotal_extras, d.subtotal_linea, d.id_mongo
                 FROM public.pedidos p
                 JOIN public.detalle_pedido d ON p.id_pedido = d.id_pedido
                 LEFT JOIN public.bebidas_calientes bc ON d.tipo_menu = 'bebida_caliente' AND d.id_item = bc.id_bebida_caliente
@@ -1631,14 +1623,12 @@ def _obtener_doc_mongo(id_mongo: str | None, folio: str) -> dict:
     cliente = None
     try:
         cliente, col = mongo_col()
-        doc = None
-        # Buscamos primero por id_mongo base y si no aparece usamos el folio como respaldo
-        if baseMongo:
-            doc = col.find_one({"id_mongo": baseMongo}, {"_id": 0})
+        doc = col.find_one({"id_mongo": baseMongo}, {"_id": 0}) if baseMongo else None
         if not doc and folio:
             doc = col.find_one({"folio": folio}, {"_id": 0})
         return doc or {}
-    except Exception:
+    except PyMongoError as exc:
+        st.warning(f"No se pudo leer detalle de extras en MongoDB: {exc}")
         return {}
     finally:
         if cliente is not None:
@@ -1657,14 +1647,10 @@ def _actualizar_venta_cajero_unidades(
     baseMongo = id_mongo.split("#")[0] if id_mongo else _siguiente_id_mongo(engine)
     totalFilas = len(df_folio)
 
-    # 1. Reconstruimos la lista de unidades con sus nuevos extras y notas para MongoDB
     unidadesMongo = []
     for idxU, (_, row) in enumerate(df_folio.iterrows(), start=1):
         ed = ediciones_por_fila[idxU - 1]
         notaLimpia = (ed.get("notas") or "").strip()
-        exParts = [f"{ex['nombre'].lower()} (+{float(ex['precio']):.2f})" for ex in ed["extras_objs"]]
-        if notaLimpia:
-            exParts.append(f"nota: {notaLimpia}")
         unidadesMongo.append({
             "num_unidad": idxU,
             "tipo_menu": str(row["tipo_menu"]),
@@ -1673,10 +1659,9 @@ def _actualizar_venta_cajero_unidades(
             "precio_base": float(row["precio_base_unitario"]),
             "extras_detalle": ed["extras_objs"],
             "notas_extra": notaLimpia,
-            "detalle_extras_mongo": "|".join(exParts) if exParts else None,
+            "detalle_extras_mongo": _formatear_detalle_mongo(ed["extras_objs"], notaLimpia),
         })
 
-    # Actualizamos o insertamos el documento del ticket en MongoDB
     cliente, col = mongo_col()
     try:
         col.update_one(
@@ -1700,7 +1685,6 @@ def _actualizar_venta_cajero_unidades(
     finally:
         cliente.close()
 
-    # 2. Recalculamos subtotales por renglon y totales generales en PostgreSQL
     totalBase = 0.0
     totalExtras = 0.0
     with engine.begin() as conn:
@@ -1720,90 +1704,54 @@ def _actualizar_venta_cajero_unidades(
             conn.execute(
                 text("""
                     UPDATE public.detalle_pedido
-                    SET
-                        costo_extras_unitario = :ex_u,
-                        subtotal_extras = :sub_e,
-                        subtotal_linea = :sub_l,
-                        id_mongo = :id_m
+                    SET costo_extras_unitario = :ex_u, subtotal_extras = :sub_e,
+                        subtotal_linea = :sub_l, id_mongo = :id_m
                     WHERE id_detalle = :id_det;
                 """),
-                {
-                    "ex_u": exUnit,
-                    "sub_e": subE,
-                    "sub_l": subL,
-                    "id_m": refMongoU,
-                    "id_det": idDet,
-                },
+                {"ex_u": exUnit, "sub_e": subE, "sub_l": subL, "id_m": refMongoU, "id_det": idDet},
             )
 
         conn.execute(
             text("""
                 UPDATE public.pedidos
-                SET
-                    total_base = :t_b,
-                    total_extras = :t_e,
-                    total_final = :t_f
+                SET total_base = :t_b, total_extras = :t_e, total_final = :t_f
                 WHERE folio = :folio;
             """),
-            {
-                "t_b": totalBase,
-                "t_e": totalExtras,
-                "t_f": round(totalBase + totalExtras, 2),
-                "folio": folio,
-            },
+            {"t_b": totalBase, "t_e": totalExtras, "t_f": round(totalBase + totalExtras, 2), "folio": folio},
         )
 
-    # 3. Sincronizamos la edicion en el respaldo CSV
     _sincronizar_csv_edicion_unidades(folio, baseMongo, ediciones_por_fila)
     return baseMongo
 
 
 def _eliminar_venta_completa(engine, folio: str, df_folio: pd.DataFrame, id_mongo: str | None):
     """Regresa las piezas al inventario y borra la venta en todos lados"""
-    # 1. Devolvemos el stock de cada producto y eliminamos el pedido en PostgreSQL
+    tablasStock = {
+        "bebida_caliente": ("public.bebidas_calientes", "id_bebida_caliente"),
+        "bebida_fria": ("public.bebidas_frias", "id_bebida_fria"),
+        "reposteria": ("public.reposteria", "id_reposteria"),
+    }
     with engine.begin() as conn:
         for _, row in df_folio.iterrows():
-            menu = str(row["tipo_menu"])
-            idItem = int(row["id_item"])
-            cant = int(row["cantidad"])
+            tablaSql, colIdSql = tablasStock[str(row["tipo_menu"])]
+            conn.execute(
+                text(f"UPDATE {tablaSql} SET stock_unidades = stock_unidades + :cant WHERE {colIdSql} = :id;"),
+                {"cant": int(row["cantidad"]), "id": int(row["id_item"])},
+            )
+        conn.execute(text("DELETE FROM public.pedidos WHERE folio = :folio;"), {"folio": folio})
 
-            if menu == "bebida_caliente":
-                conn.execute(
-                    text("UPDATE public.bebidas_calientes SET stock_unidades = stock_unidades + :cant WHERE id_bebida_caliente = :id;"),
-                    {"cant": cant, "id": idItem},
-                )
-            elif menu == "bebida_fria":
-                conn.execute(
-                    text("UPDATE public.bebidas_frias SET stock_unidades = stock_unidades + :cant WHERE id_bebida_fria = :id;"),
-                    {"cant": cant, "id": idItem},
-                )
-            elif menu == "reposteria":
-                conn.execute(
-                    text("UPDATE public.reposteria SET stock_unidades = stock_unidades + :cant WHERE id_reposteria = :id;"),
-                    {"cant": cant, "id": idItem},
-                )
-
-        conn.execute(
-            text("DELETE FROM public.pedidos WHERE folio = :folio;"),
-            {"folio": folio},
-        )
-
-    # 2. Eliminamos los documentos asociados en MongoDB
     baseMongo = id_mongo.split("#")[0] if id_mongo else None
     cliente = None
     try:
         cliente, col = mongo_col()
-        if baseMongo:
-            col.delete_many({"$or": [{"id_mongo": baseMongo}, {"folio": folio}]})
-        else:
-            col.delete_many({"folio": folio})
-    except Exception:
-        pass
+        filtro = {"$or": [{"id_mongo": baseMongo}, {"folio": folio}]} if baseMongo else {"folio": folio}
+        col.delete_many(filtro)
+    except PyMongoError as exc:
+        st.warning(f"Ticket eliminado en PostgreSQL, pero no se pudo limpiar en MongoDB: {exc}")
     finally:
         if cliente is not None:
             cliente.close()
 
-    # 3. Quitamos las filas del folio en el CSV
     _sincronizar_csv_baja(folio)
 
 
@@ -1816,11 +1764,9 @@ def _agregar_unidades(prod: pd.Series, cantidad: int):
         1 for u in st.session_state["carrito_unidades"]
         if u["menu"] == menu and int(u["id_item"]) == idItem
     )
-    # Validamos que lo que ya esta en el carrito mas lo nuevo no supere existencias
     if yaEnOrden + int(cantidad) > stock:
         return False, f"Stock insuficiente para {prod['nombre']} (disponible: {stock}, en orden: {yaEnOrden})."
 
-    # Agregamos cada pieza como unidad independiente para poder personalizarla por separado
     for _ in range(int(cantidad)):
         st.session_state["carrito_unidades"].append({
             "uid": uuid.uuid4().hex[:8],
@@ -1837,12 +1783,10 @@ def _agregar_unidades(prod: pd.Series, cantidad: int):
 
 def _apartado_pos(engine, usuario: dict, extras_menu: dict[str, dict]):
     """Muestra el catalogo para armar pedidos, poner extras o notas y cobrar"""
-    # Inicializamos el estado de sesion del carrito y del ultimo ticket emitido
-    if "carrito_unidades" not in st.session_state:
-        st.session_state["carrito_unidades"] = []
-    if "ticket_recien_cobrado" not in st.session_state:
-        st.session_state["ticket_recien_cobrado"] = None
+    st.session_state.setdefault("carrito_unidades", [])
+    st.session_state.setdefault("ticket_recien_cobrado", None)
 
+    top10Mapa = _mapa_top10_productos(engine)
     colGrid, colOrder = st.columns([2.15, 1.2], gap="large")
 
     # Columna izquierda: filtros y cuadricula de productos disponibles
@@ -1859,7 +1803,6 @@ def _apartado_pos(engine, usuario: dict, extras_menu: dict[str, dict]):
             buscar = st.text_input("Buscar producto:", placeholder="Latte, Frappe, Croissant...", key="pos_buscar_txt")
 
         dfCat = _catalogo_general(engine, filtroCat)
-        # Aplicamos busqueda por nombre o clave si el cajero escribio algo
         if buscar and buscar.strip():
             termino = buscar.strip().lower()
             dfCat = dfCat[
@@ -1874,7 +1817,6 @@ def _apartado_pos(engine, usuario: dict, extras_menu: dict[str, dict]):
         dfCat = dfCat.reset_index(drop=True)
         dfCat["uid"] = dfCat.apply(lambda r: f"{r['tipo_menu']}_{int(r['id_item'])}", axis=1)
 
-        # Renderizamos las tarjetas de producto en filas de 3 columnas
         colsPorFila = 3
         for inicio in range(0, len(dfCat), colsPorFila):
             filaDf = dfCat.iloc[inicio : inicio + colsPorFila]
@@ -1883,27 +1825,25 @@ def _apartado_pos(engine, usuario: dict, extras_menu: dict[str, dict]):
                 with cols[idx]:
                     uidP = prod["uid"]
                     stockP = int(prod["stock_unidades"])
+                    claveProd = (str(prod["tipo_menu"]), int(prod["id_item"]))
+                    rankTop = top10Mapa.get(claveProd)
+                    badgeTopHtml = f'<span class="pill-top-verde">Top {rankTop} más vendido</span>' if rankTop else ""
+
                     imgPath = _buscar_imagen_producto(
                         str(prod["tipo_menu"]),
                         prod.get("clave"),
                         int(prod["id_item"]),
                     )
-                    st.markdown(
-                        _imagen_html(str(imgPath) if imgPath else None, alto=185),
-                        unsafe_allow_html=True,
-                    )
+                    st.markdown(_imagen_html(str(imgPath) if imgPath else None, alto=185), unsafe_allow_html=True)
 
                     st.markdown(
-                        f"""
-                        <div class="card-prod-meta">
-                            <span class="pill-cat">{pillLabels[prod['tipo_menu']]}</span>
-                            <p class="card-prod-titulo">{prod['nombre']}</p>
-                            <div class="card-prod-subfila">
-                                <p class="card-prod-precio">${float(prod['precio_base']):,.2f}</p>
-                                <p class="card-prod-stock">Stock: {stockP}</p>
-                            </div>
-                        </div>
-                        """,
+                        f'<div class="card-prod-meta">'
+                        f'<div class="card-prod-pills"><span class="pill-cat">{pillLabels[prod["tipo_menu"]]}</span>{badgeTopHtml}</div>'
+                        f'<p class="card-prod-titulo">{prod["nombre"]}</p>'
+                        f'<div class="card-prod-subfila">'
+                        f'<p class="card-prod-precio">${float(prod["precio_base"]):,.2f}</p>'
+                        f'<p class="card-prod-stock">Stock: {stockP}</p>'
+                        f'</div></div>',
                         unsafe_allow_html=True,
                     )
 
@@ -1947,7 +1887,6 @@ def _apartado_pos(engine, usuario: dict, extras_menu: dict[str, dict]):
         )
 
         if carrito:
-            # Agrupamos las unidades identicas para mostrar cantidad y botones + / -
             gruposOrden = []
             indicesPorGrupo = {}
             for idxU, uni in enumerate(carrito):
@@ -1966,10 +1905,12 @@ def _apartado_pos(engine, usuario: dict, extras_menu: dict[str, dict]):
                 muestra = carrito[idxsU[0]]
                 precioU = float(muestra["precio"])
 
-                exGrupo = 0.0
-                for iU in idxsU:
-                    exUObjs = [extras_menu[k] for k in carrito[iU].get("extras_keys", []) if k in extras_menu]
-                    exGrupo = round(exGrupo + sum(float(x["precio"]) for x in exUObjs), 2)
+                exGrupo = sum(
+                    float(extras_menu[k]["precio"])
+                    for iU in idxsU
+                    for k in carrito[iU].get("extras_keys", [])
+                    if k in extras_menu
+                )
 
                 baseG = round(precioU * cantG, 2)
                 totG = round(baseG + exGrupo, 2)
@@ -1990,9 +1931,7 @@ def _apartado_pos(engine, usuario: dict, extras_menu: dict[str, dict]):
                         st.rerun()
                 with cPls:
                     if st.button("+", key=f"g_pls_{gIdx}_{claveG[0]}_{claveG[1]}", help="Agregar 1 unidad más"):
-                        filaMatch = dfCat[
-                            (dfCat["tipo_menu"] == claveG[0]) & (dfCat["id_item"] == claveG[1])
-                        ]
+                        filaMatch = dfCat[(dfCat["tipo_menu"] == claveG[0]) & (dfCat["id_item"] == claveG[1])]
                         stockLim = int(filaMatch["stock_unidades"].iloc[0]) if not filaMatch.empty else 999
                         if cantG + 1 > stockLim:
                             st.warning("Sin stock suficiente.")
@@ -2014,61 +1953,41 @@ def _apartado_pos(engine, usuario: dict, extras_menu: dict[str, dict]):
                             carrito.pop(iU)
                         st.rerun()
 
-                # Si pidieron dos o mas del mismo abrimos cada pieza aparte para ponerles extras distintos
                 if cantG >= 2:
                     st.markdown(
-                        '<div class="item-orden-sub">2+ unidades detectadas · Personaliza cada unidad por separado</div>',
+                        '<div class="item-orden-sub">2+ unidades · Personaliza cada unidad</div>',
                         unsafe_allow_html=True,
                     )
-                    for nU, iU in enumerate(idxsU, start=1):
-                        uniObj = carrito[iU]
-                        uidU = uniObj["uid"]
-                        exULista = [extras_menu[k]["nombre"] for k in uniObj.get("extras_keys", []) if k in extras_menu]
-                        resumenU = ", ".join(exULista) if exULista else "Sin extras"
-                        if uniObj.get("notas", "").strip():
-                            resumenU += f" · Nota: {uniObj['notas'].strip()}"
-
-                        with st.expander(f"Unidad #{nU}: {resumenU}"):
-                            nuevasEx = st.multiselect(
-                                f"Extras unidad #{nU}:",
-                                options=list(extras_menu.keys()),
-                                default=[k for k in uniObj.get("extras_keys", []) if k in extras_menu],
-                                key=f"ex_u_{uidU}",
-                            )
-                            nuevaNt = st.text_input(
-                                f"Nota unidad #{nU}:",
-                                value=uniObj.get("notas", ""),
-                                placeholder="Ej. Sin azúcar, extra caliente",
-                                key=f"nt_u_{uidU}",
-                            )
-                            uniObj["extras_keys"] = nuevasEx
-                            uniObj["notas"] = nuevaNt
-                else:
-                    uniObj = carrito[idxsU[0]]
+                for nU, iU in enumerate(idxsU, start=1):
+                    uniObj = carrito[iU]
                     uidU = uniObj["uid"]
-                    exSLista = [extras_menu[k]["nombre"] for k in uniObj.get("extras_keys", []) if k in extras_menu]
-                    resumenS = ", ".join(exSLista) if exSLista else "Sin extras"
-                    if uniObj.get("notas", "").strip():
-                        resumenS += f" · Nota: {uniObj['notas'].strip()}"
-
-                    with st.expander(f"Extras / notas · {resumenS}"):
-                        nuevasEx = st.multiselect(
-                            "Extras y leches:",
+                    tituloExp = f"Extras y notas · Unidad #{nU}" if cantG >= 2 else "Extras y notas"
+                    with st.expander(tituloExp):
+                        uniObj["extras_keys"] = st.multiselect(
+                            "Extras:",
                             options=list(extras_menu.keys()),
                             default=[k for k in uniObj.get("extras_keys", []) if k in extras_menu],
-                            key=f"ex_s_{uidU}",
+                            key=f"ex_{uidU}",
                         )
-                        nuevaNt = st.text_input(
-                            "Nota de preparación:",
+                        uniObj["notas"] = st.text_input(
+                            "Nota:",
                             value=uniObj.get("notas", ""),
                             placeholder="Ej. Sin azúcar, extra caliente",
-                            key=f"nt_s_{uidU}",
+                            key=f"nt_{uidU}",
                         )
-                        uniObj["extras_keys"] = nuevasEx
-                        uniObj["notas"] = nuevaNt
+
+                    exLista = [extras_menu[k]["nombre"] for k in uniObj.get("extras_keys", []) if k in extras_menu]
+                    notaTxt = (uniObj.get("notas") or "").strip()
+                    if exLista or notaTxt:
+                        prefijoU = f"<strong>#{nU}:</strong> " if cantG >= 2 else ""
+                        partesChip = []
+                        if exLista:
+                            partesChip.append(", ".join(exLista))
+                        if notaTxt:
+                            partesChip.append(f"Nota: {notaTxt}")
+                        st.markdown(f'<div class="resumen-extra-chip">{prefijoU}{" · ".join(partesChip)}</div>', unsafe_allow_html=True)
                 st.divider()
 
-            # Mostramos el desglose de subtotales y total final a cobrar
             totalPagar = round(subBaseTotal + subExtrasTotal, 2)
             st.markdown(
                 f"""
@@ -2087,20 +2006,19 @@ def _apartado_pos(engine, usuario: dict, extras_menu: dict[str, dict]):
                     st.session_state["carrito_unidades"] = []
                     st.rerun()
 
-            # Procesamos el cobro al presionar el boton principal
             if cobrarBtn:
-                unidadesListas = []
-                for u in carrito:
-                    exObjs = [extras_menu[k] for k in u.get("extras_keys", []) if k in extras_menu]
-                    unidadesListas.append({
+                unidadesListas = [
+                    {
                         "menu": u["menu"],
                         "id_item": int(u["id_item"]),
                         "clave": u["clave"],
                         "producto": u["producto"],
                         "precio": float(u["precio"]),
-                        "extras": exObjs,
+                        "extras": [extras_menu[k] for k in u.get("extras_keys", []) if k in extras_menu],
                         "notas": (u.get("notas") or "").strip(),
-                    })
+                    }
+                    for u in carrito
+                ]
                 try:
                     res = _cobrar_unidades(engine, usuario, unidadesListas)
                     st.session_state["ticket_recien_cobrado"] = {
@@ -2112,11 +2030,9 @@ def _apartado_pos(engine, usuario: dict, extras_menu: dict[str, dict]):
                 except Exception as e:
                     st.error(f"Error al cobrar: {error_pg(e)}")
 
-        # Si ya se cobro una orden mostramos el ticket con opciones de descarga e impresion
         elif st.session_state.get("ticket_recien_cobrado"):
             tInfo = st.session_state["ticket_recien_cobrado"]
             st.success(f"Venta concluida · Folio {tInfo['folio']}")
-            st.markdown("#### Ticket Generado")
             st.code(tInfo["texto"], language="text")
 
             bDl, bImp = st.columns(2)
@@ -2137,13 +2053,11 @@ def _apartado_pos(engine, usuario: dict, extras_menu: dict[str, dict]):
         else:
             st.info("Selecciona cantidad y presiona **Agregar** en cualquier producto.")
 
+
 def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
     """Deja revisar tickets hechos, cambiar extras o notas y cancelar ventas"""
-    
-    # obtiene la fecha de hoy para armar el filtro predeterminado
     hoyStr = datetime.now().strftime("%d/%m/%Y")
 
-    # consulta en postgresql todas las ventas registradas por el cajero en sesion
     try:
         dfVentas = _consultar_ventas_cajero(engine, int(usuario["id_empleado"]))
     except Exception as e:
@@ -2155,34 +2069,30 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
         st.info("Aún no tienes ventas registradas con tu sesión actual.")
         return
 
-    # da formato legible a las fechas para filtrar y mostrar en la tabla
     dfVentas = dfVentas.copy()
-    dfVentas["fecha_dt"] = pd.to_datetime(dfVentas["fecha_hora"], errors="coerce")
+    dfVentas["fecha_dt"] = pd.to_datetime(dfVentas["fecha_hora"], dayfirst=True, format="mixed", errors="coerce")
     dfVentas["fecha_solo"] = dfVentas["fecha_dt"].dt.strftime("%d/%m/%Y")
     dfVentas["fecha_str"] = dfVentas["fecha_dt"].dt.strftime("%d/%m/%Y %H:%M")
 
-    # arma la lista de fechas disponibles poniendo hoy y todas al principio
     fechasUnicas = sorted(dfVentas["fecha_solo"].dropna().unique().tolist(), reverse=True)
     opcionesFecha = [f"Hoy: {hoyStr}", "Todas las fechas"] + [f for f in fechasUnicas if f != hoyStr]
 
     hCol1, hCol2 = st.columns([2.3, 1.1])
     with hCol1:
         st.markdown("## Registros de Ventas")
-        st.caption(f"Consulta el historial de tus tickets · {usuario['nombre']}")
+        st.caption(f"Historial de tickets · {usuario['nombre']}")
     with hCol2:
         fechaSel = st.selectbox("Fecha:", options=opcionesFecha, key="ventas_fecha_sel")
 
-    # filtra los registros segun la fecha elegida en el selector
     dfFilt = dfVentas.copy()
     if fechaSel.startswith("Hoy: "):
         dfFilt = dfFilt[dfFilt["fecha_solo"] == hoyStr]
     elif fechaSel != "Todas las fechas":
         dfFilt = dfFilt[dfFilt["fecha_solo"] == fechaSel]
 
-    #aplica busqueda por coincidencia de texto en folio o nombre de producto
     qVenta = st.text_input(
         "Buscar por folio o producto:",
-        placeholder="Buscar por folio o producto (ej. tkt-0433, Cappuccino, Brownie)...",
+        placeholder="Buscar por folio o producto...",
         label_visibility="collapsed",
         key="ventas_buscar_q",
     )
@@ -2193,58 +2103,26 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
             | dfFilt["producto"].astype(str).str.lower().str.contains(t, na=False)
         ]
 
-    # calcula los indicadores principales del filtro activo
     nTickets = int(dfFilt["folio"].nunique())
     nProductos = int(dfFilt["cantidad"].sum()) if not dfFilt.empty else 0
     totalRecaudado = float(dfFilt["subtotal_linea"].sum()) if not dfFilt.empty else 0.0
 
-    # muestra las tres tarjetas de resumen (tickets, productos y total recaudado)
-    k1, k2, k3 = st.columns(3)
-    with k1:
-        st.markdown(
-            f"""
-            <div class="kpi-card">
-                <div class="kpi-icon">🧾</div>
-                <div>
-                    <p class="kpi-valor">{nTickets}</p>
-                    <p class="kpi-label">Tickets</p>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with k2:
-        st.markdown(
-            f"""
-            <div class="kpi-card">
-                <div class="kpi-icon">☕</div>
-                <div>
-                    <p class="kpi-valor">{nProductos}</p>
-                    <p class="kpi-label">Productos</p>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with k3:
-        st.markdown(
-            f"""
-            <div class="kpi-card">
-                <div class="kpi-icon">$</div>
-                <div>
-                    <p class="kpi-valor">${totalRecaudado:,.2f}</p>
-                    <p class="kpi-label">Recaudado</p>
-                </div>
-            </div>
-            """,
+    for col, icono, val, lbl in zip(
+        st.columns(3),
+        ["🧾", "☕", "$"],
+        [nTickets, nProductos, f"${totalRecaudado:,.2f}"],
+        ["Tickets", "Productos", "Recaudado"],
+    ):
+        col.markdown(
+            f'<div class="kpi-card"><div class="kpi-icon">{icono}</div>'
+            f'<div><p class="kpi-valor">{val}</p><p class="kpi-label">{lbl}</p></div></div>',
             unsafe_allow_html=True,
         )
 
     if dfFilt.empty:
-        st.info(f"No hay ventas registradas para **{fechaSel}**. Cambia a **Todas las fechas** para ver tu historial completo.")
+        st.info(f"No hay ventas para **{fechaSel}**.")
         return
 
-    # agrupa las lineas por folio para mostrar una fila resumida por cada ticket
     resumenFolios = (
         dfFilt.groupby("folio", sort=False, as_index=False)
         .agg(
@@ -2257,35 +2135,21 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
     )
     foliosList = resumenFolios["folio"].tolist()
 
-    # mantiene sincronizado el folio seleccionado entre los botones de fila y el selectbox
-    if "ventas_folio_activo" not in st.session_state or st.session_state["ventas_folio_activo"] not in foliosList:
+    if st.session_state.get("ventas_folio_activo") not in foliosList:
         st.session_state["ventas_folio_activo"] = foliosList[0]
+    if st.session_state.get("ventas_folio_select_widget") not in foliosList:
+        st.session_state["ventas_folio_select_widget"] = st.session_state["ventas_folio_activo"]
 
-    def _on_cambio_folio_select():
-        st.session_state["ventas_folio_activo"] = st.session_state["ventas_folio_select_widget"]
-
-    st.session_state["ventas_folio_select_widget"] = st.session_state["ventas_folio_activo"]
     folioSel = st.session_state["ventas_folio_activo"]
-
-    # divide la vista en listado de tickets a la izquierda y panel de detalle a la derecha
     colTabla, colDetalle = st.columns([1.88, 1.12], gap="large")
 
     with colTabla:
-        st.markdown('<div class="ventas-board">', unsafe_allow_html=True)
         st.markdown(
-            """
-            <div class="ventas-head-row">
-                <div>Folio</div>
-                <div>Fecha / Hora</div>
-                <div>Producto</div>
-                <div>Total</div>
-                <div>Estado</div>
-            </div>
-            """,
+            '<div class="ventas-board"><div class="ventas-head-row">'
+            '<div>Folio</div><div>Fecha / Hora</div><div>Producto</div><div>Total</div><div>Estado</div></div>',
             unsafe_allow_html=True,
         )
 
-        # dibuja cada fila del historial con boton para inspeccionar ese ticket
         for idxR, (_, filaF) in enumerate(resumenFolios.iterrows()):
             fCod = str(filaF["folio"])
             esActiva = fCod == folioSel
@@ -2307,9 +2171,8 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
                 )
             with cRowBtn:
                 st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-                etiquetaBtn = "Activo" if esActiva else "Ver"
                 if st.button(
-                    etiquetaBtn,
+                    "Activo" if esActiva else "Ver",
                     key=f"btn_sel_fila_{idxR}_{fCod}",
                     type="primary" if esActiva else "secondary",
                     use_container_width=True,
@@ -2320,14 +2183,13 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
 
         st.markdown("</div>", unsafe_allow_html=True)
 
-        # controles inferiores para cambiar de folio o activar modo edicion / eliminacion
         cSelF, cAcc1, cAcc2 = st.columns([1.55, 1.05, 1.05])
         with cSelF:
             st.selectbox(
                 "Folio:",
                 options=foliosList,
                 key="ventas_folio_select_widget",
-                on_change=_on_cambio_folio_select,
+                on_change=lambda: st.session_state.update({"ventas_folio_activo": st.session_state["ventas_folio_select_widget"]}),
             )
         with cAcc1:
             st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
@@ -2340,78 +2202,24 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
                 st.session_state["ventas_modo_accion"] = "eliminar"
                 st.rerun()
 
-    # recupera las lineas sql del ticket seleccionado y busca su documento en mongodb
     folioSel = st.session_state["ventas_folio_activo"]
     dfFolio = dfFilt[dfFilt["folio"] == folioSel].reset_index(drop=True)
-    idMongoActual = None
     validM = dfFolio["id_mongo"].dropna()
-    if not validM.empty and str(validM.iloc[0]).strip() != "":
-        idMongoActual = str(validM.iloc[0]).strip()
+    idMongoActual = str(validM.iloc[0]).strip() if not validM.empty and str(validM.iloc[0]).strip() else None
 
     docMongo = _obtener_doc_mongo(idMongoActual, folioSel)
-    notasPorUnidad = {}
-    extrasPorUnidad = {}
-    notasGenerales = ""
-    extrasGenerales = set()
+    extrasGenerales, notasGenerales = _extraer_extras_documento(docMongo, extras_menu) if docMongo else (set(), "")
+    extrasPorUnidad, notasPorUnidad = {}, {}
+    for uM in docMongo.get("unidades", []):
+        if isinstance(uM, dict) and "num_unidad" in uM:
+            numU = int(uM["num_unidad"])
+            extrasPorUnidad[numU], notasPorUnidad[numU] = _extraer_extras_documento(uM, extras_menu)
 
-    # reconstruye extras y notas desde los distintos formatos guardados en mongodb
-    if docMongo:
-        notasGenerales = str(docMongo.get("notas_extra") or "")
-        if docMongo.get("detalle_extras_mongo"):
-            exList, ntDet = _separar_extras_y_nota(str(docMongo["detalle_extras_mongo"]))
-            if ntDet and not notasGenerales:
-                notasGenerales = ntDet
-            for parte in exList:
-                parsed = _parsear_extra_texto(parte)
-                if parsed:
-                    extrasGenerales.add(parsed[0].strip().lower())
-                    _registrar_extra_en_mapa(extras_menu, parsed[0], parsed[1])
-        for ex in docMongo.get("extras_detalle", []):
-            if isinstance(ex, dict) and "nombre" in ex:
-                exLim, _ = _separar_extras_y_nota(str(ex["nombre"]))
-                if exLim:
-                    extrasGenerales.add(exLim[0].strip().lower())
-                    _registrar_extra_en_mapa(extras_menu, exLim[0], float(ex.get("precio") or 0.0))
-        for exS in docMongo.get("extras") or []:
-            exList, ntS = _separar_extras_y_nota(str(exS))
-            if ntS and not notasGenerales:
-                notasGenerales = ntS
-            for parte in exList:
-                parsed = _parsear_extra_texto(parte)
-                if parsed:
-                    extrasGenerales.add(parsed[0].strip().lower())
-                    _registrar_extra_en_mapa(extras_menu, parsed[0], parsed[1])
-        
-        # extrae los extras y notas individuales cuando el ticket tiene varias unidades
-        for uM in docMongo.get("unidades", []):
-            if isinstance(uM, dict) and "num_unidad" in uM:
-                numU = int(uM["num_unidad"])
-                notaUVal = str(uM.get("notas_extra") or "")
-                conjU = set()
-                if uM.get("detalle_extras_mongo"):
-                    exListU, ntUDet = _separar_extras_y_nota(str(uM["detalle_extras_mongo"]))
-                    if ntUDet and not notaUVal:
-                        notaUVal = ntUDet
-                    for parte in exListU:
-                        parsed = _parsear_extra_texto(parte)
-                        if parsed:
-                            conjU.add(parsed[0].strip().lower())
-                            _registrar_extra_en_mapa(extras_menu, parsed[0], parsed[1])
-                for ex in uM.get("extras_detalle", []):
-                    if isinstance(ex, dict) and "nombre" in ex:
-                        exLim, _ = _separar_extras_y_nota(str(ex["nombre"]))
-                        if exLim:
-                            conjU.add(exLim[0].strip().lower())
-                            _registrar_extra_en_mapa(extras_menu, exLim[0], float(ex.get("precio") or 0.0))
-                notasPorUnidad[numU] = notaUVal
-                extrasPorUnidad[numU] = conjU
-
-    # arma la estructura de conceptos para generar el ticket imprimible y descargable
     itemsTicket = []
     for idxR, (_, r) in enumerate(dfFolio.iterrows(), start=1):
-        nombresExU = extrasPorUnidad.get(idxR) if idxR in extrasPorUnidad else extrasGenerales
+        nombresExU = extrasPorUnidad.get(idxR, extrasGenerales)
         exList = [v for v in extras_menu.values() if v["nombre"].strip().lower() in nombresExU]
-        notaU = notasPorUnidad.get(idxR) if idxR in notasPorUnidad else notasGenerales
+        notaU = notasPorUnidad.get(idxR, notasGenerales)
         itemsTicket.append({
             "producto": r["producto"],
             "menu": r["tipo_menu"],
@@ -2421,7 +2229,8 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
             "notas": (notaU or "").strip() or "Ninguna",
         })
 
-    fechaFmt = pd.to_datetime(dfFolio["fecha_hora"].iloc[0]).strftime("%d/%m/%Y %H:%M:%S")
+    dtFirst = pd.to_datetime(dfFolio["fecha_hora"].iloc[0], dayfirst=True, format="mixed", errors="coerce")
+    fechaFmt = dtFirst.strftime("%d/%m/%Y %H:%M:%S") if pd.notna(dtFirst) else str(dfFolio["fecha_hora"].iloc[0])
     baseSum = float(dfFolio["subtotal_base"].sum())
     extrasSum = float(dfFolio["subtotal_extras"].sum())
     totalSum = float(dfFolio["subtotal_linea"].sum())
@@ -2439,22 +2248,16 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
     })
 
     modoAccion = st.session_state.get("ventas_modo_accion", "ver")
-
     with colDetalle:
-        
-        #construye el desglose visual de productos, extras y notas del ticket
-        lineasResumenHtml = ""
-        for it in itemsTicket:
-            exTxt = ", ".join(x["nombre"] for x in it["extras"]) if it["extras"] else "Sin extras"
-            ntTxt = f" · Nota: {it['notas']}" if it["notas"] and it["notas"] != "Ninguna" else ""
-            subIt = it["precio"] * it["cantidad"] + sum(x["precio"] for x in it["extras"]) * it["cantidad"]
-            lineasResumenHtml += (
-                f'<div class="detalle-linea">'
-                f'<div><strong>{it["cantidad"]}x {it["producto"]}</strong><br>'
-                f'<span style="font-size:12px;color:#795548;">{exTxt}{ntTxt}</span></div>'
-                f'<strong>${subIt:,.2f}</strong>'
-                f'</div>'
-            )
+        lineasResumenHtml = "".join(
+            f'<div class="detalle-linea">'
+            f'<div><strong>{it["cantidad"]}x {it["producto"]}</strong><br>'
+            f'<span style="font-size:12px;color:#795548;">{", ".join(x["nombre"] for x in it["extras"]) or "Sin extras"}'
+            f'{" · Nota: " + it["notas"] if it["notas"] != "Ninguna" else ""}</span></div>'
+            f'<strong>${it["precio"] * it["cantidad"] + sum(x["precio"] for x in it["extras"]) * it["cantidad"]:,.2f}</strong>'
+            f'</div>'
+            for it in itemsTicket
+        )
 
         st.markdown(
             f"""
@@ -2473,7 +2276,6 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
             unsafe_allow_html=True,
         )
 
-        #botones para descargar el comprobante en txt o mandarlo a imprimir
         st.markdown("")
         bDesc, bImp = st.columns(2)
         with bDesc:
@@ -2488,16 +2290,11 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
             _boton_imprimir_ticket(ticketTxt, f"hist_{folioSel}")
 
         if modoAccion == "editar":
-            subMsg = (
-                f"Ticket con {len(dfFolio)} productos: personaliza cada uno por separado."
-                if len(dfFolio) > 1
-                else f"Personaliza los extras y notas de {folioSel}."
-            )
             st.markdown(
                 f"""
                 <div class="editar-panel-header">
                     <p class="editar-panel-titulo">Editar extras y notas</p>
-                    <p class="editar-panel-sub">{subMsg}</p>
+                    <p class="editar-panel-sub">Personaliza cada producto de {folioSel}.</p>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -2506,15 +2303,14 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
             with st.form(f"form_editar_multi_{folioSel}"):
                 edicionesInputs = []
                 for idxR, (_, r) in enumerate(dfFolio.iterrows(), start=1):
-                    nombresExU = extrasPorUnidad.get(idxR) if idxR in extrasPorUnidad else extrasGenerales
+                    nombresExU = extrasPorUnidad.get(idxR, extrasGenerales)
                     defKeysU = [k for k, v in extras_menu.items() if v["nombre"].strip().lower() in nombresExU]
-                    notaDefU = notasPorUnidad.get(idxR) if idxR in notasPorUnidad else notasGenerales
+                    notaDefU = notasPorUnidad.get(idxR, notasGenerales)
 
                     st.markdown(
                         f'<div class="editar-unidad-tag">#{idxR} · {int(r["cantidad"])}x {r["producto"]}</div>',
                         unsafe_allow_html=True,
                     )
-
                     exSelU = st.multiselect(
                         f"Extras #{idxR}:",
                         options=list(extras_menu.keys()),
@@ -2524,13 +2320,9 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
                     ntSelU = st.text_input(
                         f"Nota #{idxR}:",
                         value=notaDefU or "",
-                        placeholder="Ej. Sin azúcar, mucho hielo...",
                         key=f"ed_nt_{folioSel}_{idxR}",
                     )
-                    edicionesInputs.append({
-                        "ex_keys": exSelU,
-                        "notas": ntSelU,
-                    })
+                    edicionesInputs.append({"ex_keys": exSelU, "notas": ntSelU})
 
                 cSv, cCl = st.columns(2)
                 with cSv:
@@ -2551,16 +2343,9 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
                     for itemEd in edicionesInputs
                 ]
                 try:
-                    _actualizar_venta_cajero_unidades(
-                        engine,
-                        usuario,
-                        folioSel,
-                        idMongoActual,
-                        dfFolio,
-                        edicionesListas,
-                    )
+                    _actualizar_venta_cajero_unidades(engine, usuario, folioSel, idMongoActual, dfFolio, edicionesListas)
                     st.session_state["ventas_modo_accion"] = "ver"
-                    st.success(f"Ticket {folioSel} actualizado en PostgreSQL, MongoDB y CSV.")
+                    st.success(f"Ticket {folioSel} actualizado.")
                     st.rerun()
                 except Exception as e:
                     st.error(f"Error al actualizar: {error_pg(e)}")
@@ -2570,10 +2355,7 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
                 f"""
                 <div class="confirm-eliminar-box">
                     <p class="confirm-eliminar-titulo">Confirmar eliminación · {folioSel}</p>
-                    <p class="confirm-eliminar-texto">
-                        Se devolverán las unidades al inventario y el ticket se eliminará de
-                        <strong>PostgreSQL</strong>, <strong>MongoDB</strong> y el <strong>CSV</strong>.
-                    </p>
+                    <p class="confirm-eliminar-texto">Se devolverán las unidades al inventario y se borrará el ticket.</p>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -2585,7 +2367,8 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
                         _eliminar_venta_completa(engine, folioSel, dfFolio, idMongoActual)
                         st.session_state["ventas_modo_accion"] = "ver"
                         st.session_state.pop("ventas_folio_activo", None)
-                        st.success(f"Ticket {folioSel} eliminado correctamente.")
+                        st.session_state.pop("ventas_folio_select_widget", None)
+                        st.success(f"Ticket {folioSel} eliminado.")
                         st.rerun()
                     except Exception as e:
                         st.error(f"Error al eliminar: {error_pg(e)}")
@@ -2593,432 +2376,283 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
                 if st.button("Cancelar", type="secondary", use_container_width=True, key=f"canc_del_{folioSel}"):
                     st.session_state["ventas_modo_accion"] = "ver"
                     st.rerun()
-                    
-                    
-def _desglosar_extras_mongo(documento: dict) -> list[dict]:
-    """Acomoda los extras que vienen de mongo en una lista facil de mostrar"""
-    if isinstance(documento.get("extras_detalle"), list) and documento["extras_detalle"]:
-        return documento["extras_detalle"]
-
-    textoHistorico = str(documento.get("detalle_extras_mongo") or "").strip()
-    if not textoHistorico:
-        return []
-
-    exList, _ = _separar_extras_y_nota(textoHistorico)
-    resultado = []
-    for parte in exList:
-        parsed = _parsear_extra_texto(parte)
-        if parsed:
-            resultado.append({"nombre": parsed[0].capitalize(), "precio": parsed[1]})
-    return resultado
 
 
 def _vista_ventas(engine):
-    """Muestra los numeros generales de ventas, graficas y los extras pedidos"""
-    st.subheader("Ventas e Ingresos")
+    """Muestra indicadores generales, podio Top 2 empleados y Top 10 productos con consultas analiticas OLAP"""
+    st.subheader("Ventas e Ingresos Generales")
 
-    #Etiquetas visibles para el selector de categoria de menu
-    etiquetasMenu = {
-        "Todos": "Todos los menús",
-        "bebida_caliente": "Café Caliente",
-        "bebida_fria": "Café Frío",
-        "reposteria": "Repostería",
-    }
-    filtro = st.selectbox(
-        "Categoría de menú:",
-        options=list(etiquetasMenu.keys()),
-        format_func=lambda clave: etiquetasMenu[clave],
-        key="ger_filtro_menu_ventas",
-    )
-
-    #Consultamos el detalle de ventas uniendo pedidos, empleados y catalogos de menu
     with engine.connect() as conn:
-        df = pd.read_sql(
+        dfPed = pd.read_sql(
             text("""
                 SELECT
-                    d.id_detalle,
                     p.id_pedido,
                     p.folio,
                     p.fecha_hora,
-                    (e.nombre).primer_nombre || ' ' || (e.nombre).apellidop AS empleado,
-                    d.tipo_menu AS menu,
-                    COALESCE(bc.nombre, bf.nombre, rp.nombre, 'Ítem #' || d.id_item) AS producto,
-                    d.cantidad,
-                    d.subtotal_base,
-                    d.subtotal_extras,
-                    d.subtotal_linea,
-                    d.id_mongo
-                FROM public.detalle_pedido d
-                JOIN public.pedidos p ON d.id_pedido = p.id_pedido
-                JOIN public.empleados e ON p.id_empleado = e.id_empleado
-                LEFT JOIN public.bebidas_calientes bc ON d.tipo_menu = 'bebida_caliente' AND d.id_item = bc.id_bebida_caliente
-                LEFT JOIN public.bebidas_frias bf ON d.tipo_menu = 'bebida_fria' AND d.id_item = bf.id_bebida_fria
-                LEFT JOIN public.reposteria rp ON d.tipo_menu = 'reposteria' AND d.id_item = rp.id_reposteria
-                ORDER BY p.fecha_hora DESC, d.id_detalle DESC;
+                    p.total_base,
+                    p.total_extras,
+                    p.total_final,
+                    COALESCE(
+                        (e.nombre).primer_nombre || ' ' || (e.nombre).apellidop,
+                        'Empleado #' || p.id_empleado
+                    ) AS cajero
+                FROM public.pedidos p
+                LEFT JOIN public.empleados e ON p.id_empleado = e.id_empleado
+                ORDER BY p.fecha_hora DESC;
             """),
             conn,
         )
 
-    #Filtramos el DataFrame si el usuario eligio una categoria especifica
-    if not df.empty and filtro != "Todos":
-        df = df[df["menu"] == filtro]
+        # Consulta analitica OLAP: Top 2 empleados con RANK() OVER y porcentaje de participacion
+        dfTopEmpleados = pd.read_sql(
+            text("""
+                SELECT
+                    e.id_empleado,
+                    TRIM(
+                        COALESCE((e.nombre).primer_nombre, '') || ' ' ||
+                        COALESCE((e.nombre).apellidop, '') || ' ' ||
+                        COALESCE((e.nombre).apellidom, '')
+                    ) AS empleado,
+                    e.rol,
+                    COUNT(DISTINCT p.id_pedido) AS tickets_atendidos,
+                    COALESCE(SUM(p.total_final), 0) AS total_vendido,
+                    ROUND(
+                        COALESCE(SUM(p.total_final), 0) * 100.0 /
+                        NULLIF(SUM(COALESCE(SUM(p.total_final), 0)) OVER (), 0),
+                        2
+                    ) AS porcentaje_ingresos,
+                    RANK() OVER (
+                        ORDER BY COALESCE(SUM(p.total_final), 0) DESC, COUNT(DISTINCT p.id_pedido) DESC
+                    ) AS ranking
+                FROM public.empleados e
+                JOIN public.pedidos p ON p.id_empleado = e.id_empleado
+                GROUP BY e.id_empleado, e.nombre, e.rol
+                ORDER BY ranking ASC, total_vendido DESC
+                LIMIT 2;
+            """),
+            conn,
+        )
 
-    #Calculamos los indicadores principales a partir de los registros filtrados
-    ticketsTotales = int(df["id_pedido"].nunique()) if not df.empty else 0
-    extrasTotales = float(df["subtotal_extras"].sum()) if not df.empty else 0.0
-    ingresosTotales = float(df["subtotal_linea"].sum()) if not df.empty else 0.0
+        # Consulta analitica OLAP: Top 10 productos con RANK() OVER global y DENSE_RANK() PARTITION BY tipo_menu
+        dfTop10Productos = pd.read_sql(
+            text("""
+                SELECT
+                    RANK() OVER (
+                        ORDER BY SUM(d.cantidad) DESC, SUM(d.subtotal_linea) DESC
+                    ) AS posicion,
+                    DENSE_RANK() OVER (
+                        PARTITION BY d.tipo_menu
+                        ORDER BY SUM(d.cantidad) DESC, SUM(d.subtotal_linea) DESC
+                    ) AS rank_categoria,
+                    d.tipo_menu,
+                    d.id_item,
+                    COALESCE(bc.clave, bf.clave, rp.clave, 'N/A') AS clave,
+                    COALESCE(bc.nombre, bf.nombre, rp.nombre, 'Ítem #' || d.id_item) AS producto,
+                    SUM(d.cantidad) AS unidades_vendidas,
+                    SUM(d.subtotal_base) AS ingresos_base,
+                    SUM(d.subtotal_extras) AS ingresos_extras,
+                    SUM(d.subtotal_linea) AS ingresos_totales
+                FROM public.detalle_pedido d
+                LEFT JOIN public.bebidas_calientes bc
+                    ON d.tipo_menu = 'bebida_caliente' AND d.id_item = bc.id_bebida_caliente
+                LEFT JOIN public.bebidas_frias bf
+                    ON d.tipo_menu = 'bebida_fria' AND d.id_item = bf.id_bebida_fria
+                LEFT JOIN public.reposteria rp
+                    ON d.tipo_menu = 'reposteria' AND d.id_item = rp.id_reposteria
+                GROUP BY d.tipo_menu, d.id_item, bc.clave, bf.clave, rp.clave, bc.nombre, bf.nombre, rp.nombre
+                ORDER BY unidades_vendidas DESC, ingresos_totales DESC
+                LIMIT 10;
+            """),
+            conn,
+        )
 
-    #Renderizamos las tres tarjetas de KPI superiores
-    m1, m2, m3 = st.columns(3)
-    with m1:
-        st.markdown(f"""
-            <div class="tarjeta-kpi">
-                <div class="tarjeta-kpi-titulo">Tickets emitidos</div>
-                <div class="tarjeta-kpi-valor">{ticketsTotales}</div>
-            </div>
-        """, unsafe_allow_html=True)
-    with m2:
-        st.markdown(f"""
-            <div class="tarjeta-kpi-matcha">
-                <div class="tarjeta-kpi-titulo">Ingresos por extras</div>
-                <div class="tarjeta-kpi-valor">${extrasTotales:,.2f}</div>
-            </div>
-        """, unsafe_allow_html=True)
-    with m3:
-        st.markdown(f"""
-            <div class="tarjeta-destacada">
-                <div style="font-size:13px;opacity:0.92;margin-bottom:6px;">Ingresos totales</div>
-                <div style="font-size:28px;font-weight:800;">${ingresosTotales:,.2f}</div>
-            </div>
-        """, unsafe_allow_html=True)
-    st.markdown("<br>", unsafe_allow_html=True)
+        # Consulta analitica con ROLLUP para subtotales por categoria y total general
+        dfRollupCat = pd.read_sql(
+            text("""
+                SELECT
+                    COALESCE(d.tipo_menu, 'TOTAL GENERAL') AS categoria,
+                    SUM(d.cantidad) AS unidades,
+                    SUM(d.subtotal_linea) AS ingresos
+                FROM public.detalle_pedido d
+                GROUP BY ROLLUP (d.tipo_menu)
+                ORDER BY GROUPING(d.tipo_menu) ASC, ingresos DESC;
+            """),
+            conn,
+        )
 
-    #Salimos temprano si no hay ventas para el filtro seleccionado
-    if df.empty:
-        st.info("Sin registros de ventas.")
+    if dfPed.empty:
+        st.info("Aún no hay ventas registradas en el sistema.")
         return
 
-    #Preparamos una copia con nombres legibles y etiquetas por defecto para visualizacion
-    nombresBonitos = {
-        "bebida_caliente": "Café Caliente",
-        "bebida_fria": "Café Frío",
-        "reposteria": "Repostería",
-    }
-    tablaVisual = df.drop(columns=["id_pedido"]).copy()
-    tablaVisual["menu"] = tablaVisual["menu"].replace(nombresBonitos)
-    tablaVisual["id_mongo"] = tablaVisual["id_mongo"].fillna("Sin extras")
+    ingresosTotales = float(dfPed["total_final"].fillna(0).sum())
+    ingresosExtras = float(dfPed["total_extras"].fillna(0).sum())
+    totalTickets = len(dfPed)
+    ticketPromedio = ingresosTotales / totalTickets if totalTickets > 0 else 0.0
 
-    #Mostramos la tabla estilizada del historial de ventas
-    st.markdown("#### Historial de ventas")
+    k1, k2, k3, k4 = st.columns(4)
+    with k1:
+        st.markdown(
+            f'<div class="tarjeta-kpi"><div class="tarjeta-kpi-titulo">Ingresos totales</div>'
+            f'<div class="tarjeta-kpi-valor">${ingresosTotales:,.2f}</div></div>',
+            unsafe_allow_html=True,
+        )
+    with k2:
+        st.markdown(
+            f'<div class="tarjeta-kpi-matcha"><div class="tarjeta-kpi-titulo">Tickets emitidos</div>'
+            f'<div class="tarjeta-kpi-valor">{totalTickets}</div></div>',
+            unsafe_allow_html=True,
+        )
+    with k3:
+        st.markdown(
+            f'<div class="tarjeta-kpi"><div class="tarjeta-kpi-titulo">Ticket promedio</div>'
+            f'<div class="tarjeta-kpi-valor">${ticketPromedio:,.2f}</div></div>',
+            unsafe_allow_html=True,
+        )
+    with k4:
+        st.markdown(
+            f'<div class="tarjeta-kpi-matcha"><div class="tarjeta-kpi-titulo">Ingresos por extras</div>'
+            f'<div class="tarjeta-kpi-valor">${ingresosExtras:,.2f}</div></div>',
+            unsafe_allow_html=True,
+        )
+
+    # Podio Top 2 Empleados
+    st.markdown("")
+    st.markdown("#### Top 2 Empleados con Mayores Ventas")
+    if dfTopEmpleados.empty:
+        st.info("Aún no hay ventas por empleado para mostrar el podio.")
+    else:
+        colsPodio = st.columns(2, gap="large")
+        for idx, (_, empRow) in enumerate(dfTopEmpleados.iterrows()):
+            esPrimero = idx == 0
+            claseCard = "podio-card-oro" if esPrimero else "podio-card-plata"
+            claseBadge = "podio-badge podio-badge-oro" if esPrimero else "podio-badge podio-badge-plata"
+            etiquetaPuesto = f"#{int(empRow['ranking'])} · Mayor recaudación" if esPrimero else f"#{int(empRow['ranking'])} · Segundo lugar"
+            with colsPodio[idx]:
+                st.markdown(
+                    f"""
+                    <div class="{claseCard}">
+                        <span class="{claseBadge}">{etiquetaPuesto}</span>
+                        <p class="podio-nombre">{empRow['empleado']}</p>
+                        <div class="podio-rol">{empRow['rol']} · ID #{int(empRow['id_empleado'])}</div>
+                        <div class="podio-metricas">
+                            <span><strong>{int(empRow['tickets_atendidos'])}</strong> tickets</span>
+                            <span><strong>{float(empRow['porcentaje_ingresos']):.1f}%</strong> del total</span>
+                            <span style="font-size:17px;font-weight:800;color:#3E2723;">${float(empRow['total_vendido']):,.2f}</span>
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+    # Top 10 Productos y desglose por categoria
+    st.markdown("")
+    st.markdown("#### Top 10 Productos Más Vendidos")
+    if dfTop10Productos.empty:
+        st.info("Aún no hay detalle de productos vendidos.")
+    else:
+        g1, g2 = st.columns([1.25, 1], gap="large")
+        with g1:
+            figTop10 = px.bar(
+                dfTop10Productos,
+                x="unidades_vendidas",
+                y="producto",
+                orientation="h",
+                title="Ranking Top 10 por Unidades Vendidas",
+                labels={"unidades_vendidas": "Unidades", "producto": "Producto"},
+                color_discrete_sequence=["#C87D55"],
+            )
+            figTop10.update_layout(
+                yaxis={"categoryorder": "total ascending"},
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+            )
+            st.plotly_chart(figTop10, use_container_width=True)
+
+        with g2:
+            dfCatSolo = dfRollupCat[dfRollupCat["categoria"] != "TOTAL GENERAL"].copy()
+            if not dfCatSolo.empty:
+                dfCatSolo["Categoría"] = dfCatSolo["categoria"].map(lambda m: menuLabels.get(m, m))
+                figCat = px.bar(
+                    dfCatSolo,
+                    x="Categoría",
+                    y="ingresos",
+                    title="Ingresos por Categoría (ROLLUP)",
+                    labels={"ingresos": "Ingresos ($)"},
+                    color_discrete_sequence=["#6F4E37"],
+                )
+                figCat.update_layout(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
+                st.plotly_chart(figCat, use_container_width=True)
+
+        dfTopShow = dfTop10Productos.copy()
+        dfTopShow["tipo_menu"] = dfTopShow["tipo_menu"].map(lambda m: menuLabels.get(m, m))
+        st.dataframe(
+            _estilizar_tabla(
+                dfTopShow[[
+                    "posicion", "clave", "producto", "tipo_menu",
+                    "rank_categoria", "unidades_vendidas", "ingresos_base",
+                    "ingresos_extras", "ingresos_totales",
+                ]].rename(
+                    columns={
+                        "posicion": "Top",
+                        "clave": "Clave",
+                        "producto": "Producto",
+                        "tipo_menu": "Categoría",
+                        "rank_categoria": "Pos. en Categoría",
+                        "unidades_vendidas": "Unidades",
+                        "ingresos_base": "Base ($)",
+                        "ingresos_extras": "Extras ($)",
+                        "ingresos_totales": "Total ($)",
+                    }
+                )
+            ),
+            use_container_width=True,
+            hide_index=True,
+        )
+
+    st.markdown("#### Historial de Pedidos")
     st.dataframe(
-        _estilizar_tabla(tablaVisual),
+        _estilizar_tabla(
+            dfPed[["folio", "fecha_hora", "cajero", "total_base", "total_extras", "total_final"]].rename(
+                columns={
+                    "folio": "Folio",
+                    "fecha_hora": "Fecha y Hora",
+                    "cajero": "Atendió",
+                    "total_base": "Base ($)",
+                    "total_extras": "Extras ($)",
+                    "total_final": "Total ($)",
+                }
+            )
+        ),
         use_container_width=True,
         hide_index=True,
-        column_config={
-            "id_detalle": st.column_config.NumberColumn("Núm.", format="%d"),
-            "folio": st.column_config.TextColumn("Folio"),
-            "fecha_hora": st.column_config.DatetimeColumn("Fecha y hora", format="DD/MM/YYYY HH:mm"),
-            "empleado": st.column_config.TextColumn("Atendió"),
-            "menu": st.column_config.TextColumn("Categoría"),
-            "producto": st.column_config.TextColumn("Producto"),
-            "cantidad": st.column_config.NumberColumn("Cant.", format="%d"),
-            "subtotal_base": st.column_config.NumberColumn("Base", format="$%.2f"),
-            "subtotal_extras": st.column_config.NumberColumn("Extras", format="$%.2f"),
-            "subtotal_linea": st.column_config.NumberColumn("Total", format="$%.2f"),
-            "id_mongo": st.column_config.TextColumn("Referencia"),
-        },
     )
-
-    st.markdown("<br>", unsafe_allow_html=True)
-    g1, g2 = st.columns([1.35, 1])
-
-    #Grafica horizontal con los 12 productos que generan mayores ingresos
-    with g1:
-        dfProd = tablaVisual.groupby("producto", as_index=False)["subtotal_linea"].sum().sort_values("subtotal_linea", ascending=True)
-        figProd = px.bar(
-            dfProd.tail(12),
-            x="subtotal_linea",
-            y="producto",
-            orientation="h",
-            title="Productos más vendidos",
-            color="subtotal_linea",
-            color_continuous_scale=["#E6B89C", "#C87D55", "#6F4E37"],
-            labels={"subtotal_linea": "Ingresos ($)", "producto": ""},
-        )
-        figProd.update_layout(
-            paper_bgcolor="#FFFDFB",
-            plot_bgcolor="#FFFDFB",
-            coloraxis_showscale=False,
-            margin=dict(t=50, b=20, l=10, r=20),
-        )
-        st.plotly_chart(figProd, use_container_width=True)
-
-    #Grafica de dona con la participacion en ingresos por categoria de menu
-    with g2:
-        dfMenu = tablaVisual.groupby("menu", as_index=False)["subtotal_linea"].sum()
-        figMenu = px.pie(
-            dfMenu,
-            names="menu",
-            values="subtotal_linea",
-            title="Participación por menú",
-            hole=0.52,
-            color="menu",
-            color_discrete_map={
-                "Café Caliente": "#6F4E37",
-                "Café Frío": "#C87D55",
-                "Repostería": "#6B8E6E",
-            },
-        )
-        figMenu.update_traces(textposition="inside", textinfo="percent+label")
-        figMenu.update_layout(
-            paper_bgcolor="#FFFDFB",
-            showlegend=False,
-            margin=dict(t=50, b=20, l=20, r=20),
-        )
-        st.plotly_chart(figMenu, use_container_width=True)
-
-    st.markdown("---")
-    st.subheader("Extras y Complementos")
-
-    cliente = None
-    try:
-        cliente, coleccion = mongo_col()
-
-        #Agregamos en MongoDB el conteo de extras tanto si vienen como arreglo como si vienen separados por '|'
-        pipelineExtras = [
-            {
-                "$match": {
-                    "$or": [
-                        {"detalle_extras_mongo": {"$exists": True, "$ne": ""}},
-                        {"extras_detalle": {"$exists": True, "$ne": []}},
-                    ]
-                }
-            },
-            {
-                "$project": {
-                    "items": {
-                        "$cond": [
-                            {"$isArray": "$extras_detalle"},
-                            "$extras_detalle.nombre",
-                            {"$split": ["$detalle_extras_mongo", "|"]},
-                        ]
-                    }
-                }
-            },
-            {"$unwind": "$items"},
-            {"$project": {"extra_limpio": {"$trim": {"input": "$items"}}}},
-            {"$match": {"extra_limpio": {"$ne": ""}}},
-            {
-                "$group": {
-                    "_id": "$extra_limpio",
-                    "veces_pedido": {"$sum": 1},
-                }
-            },
-            {"$sort": {"veces_pedido": -1}},
-        ]
-        datosAgregados = list(coleccion.aggregate(pipelineExtras))
-
-        colRanking, colGrafica = st.columns([1, 1.45], gap="large")
-
-        #Tabla con el ranking completo de complementos solicitados
-        with colRanking:
-            st.markdown("#### Complementos más pedidos")
-            if datosAgregados:
-                tablaExtras = pd.DataFrame(datosAgregados).rename(columns={"_id": "extra"})
-                tablaExtras["extra"] = tablaExtras["extra"].str.capitalize()
-                st.dataframe(
-                    _estilizar_tabla(tablaExtras),
-                    use_container_width=True,
-                    hide_index=True,
-                    height=380,
-                    column_config={
-                        "extra": st.column_config.TextColumn("Complemento"),
-                        "veces_pedido": st.column_config.NumberColumn("Pedidos", format="%d"),
-                    },
-                )
-            else:
-                st.info("No hay complementos registrados todavía.")
-
-        #Grafica de barras con los 10 extras mas pedidos
-        with colGrafica:
-            st.markdown("#### Top 10 más solicitados")
-            if datosAgregados:
-                paletaCafeteria = ["#6F4E37", "#C87D55", "#6B8E6E", "#D4A373", "#C97A7E", "#8D6E63"]
-                figExtras = px.bar(
-                    tablaExtras.head(10),
-                    x="extra",
-                    y="veces_pedido",
-                    color="extra",
-                    color_discrete_sequence=paletaCafeteria,
-                    labels={"extra": "", "veces_pedido": "Cantidad de pedidos"},
-                )
-                figExtras.update_layout(
-                    height=380,
-                    paper_bgcolor="#FFFDFB",
-                    plot_bgcolor="#FFFDFB",
-                    showlegend=False,
-                    margin=dict(t=20, b=20, l=10, r=10),
-                )
-                st.plotly_chart(figExtras, use_container_width=True)
-
-        st.markdown("<br>", unsafe_allow_html=True)
-        st.markdown("#### Detalle de extras por ticket")
-
-        #Obtenemos las referencias base de MongoDB sin duplicados ni sufijos de unidad
-        idsDisponibles = []
-        vistosRef = set()
-        for rawRef in df["id_mongo"].dropna().tolist():
-            refLimpia = str(rawRef).strip().split("#")[0]
-            if refLimpia and refLimpia not in vistosRef:
-                vistosRef.add(refLimpia)
-                idsDisponibles.append(refLimpia)
-
-        if not idsDisponibles:
-            st.info("No hay tickets con extras registrados en este filtro.")
-        else:
-            idElegido = st.selectbox(
-                "Selecciona la referencia del ticket:",
-                options=idsDisponibles,
-                key="sel_mongo_ventas",
-            )
-            #Consultamos el documento correspondiente en MongoDB para mostrar su desglose
-            documento = coleccion.find_one(
-                {"id_mongo": idElegido},
-                {
-                    "_id": 0,
-                    "id_mongo": 1,
-                    "folio": 1,
-                    "fecha_hora": 1,
-                    "nombre_producto": 1,
-                    "detalle_extras_mongo": 1,
-                    "extras_detalle": 1,
-                    "notas_extra": 1,
-                    "estado": 1,
-                },
-            )
-            if documento:
-                #Respaldamos el nombre del producto desde SQL si el documento no lo trae directo
-                filasSql = df[df["id_mongo"].fillna("").astype(str).str.startswith(idElegido)]
-                productoMostrar = documento.get("nombre_producto") or (
-                    filasSql["producto"].iloc[0] if not filasSql.empty else "Producto"
-                )
-                listaExtras = _desglosar_extras_mongo(documento)
-
-                docIzq, docDer = st.columns([1, 1.2])
-                #Tarjeta con datos generales y notas del pedido
-                with docIzq:
-                    st.markdown(f"""
-                        <div class="caja-documento">
-                            <div class="tarjeta-kpi-titulo">Resumen del pedido</div>
-                            <div class="dato-item"><strong>Referencia:</strong> {idElegido}</div>
-                            <div class="dato-item"><strong>Folio de ticket:</strong> {documento.get("folio", "Sin folio")}</div>
-                            <div class="dato-item"><strong>Fecha y hora:</strong> {documento.get("fecha_hora", "Sin fecha")}</div>
-                            <div class="dato-item"><strong>Producto:</strong> {productoMostrar}</div>
-                            <div class="dato-item"><strong>Notas del cliente:</strong> {documento.get("notas_extra") or "Sin notas"}</div>
-                        </div>
-                    """, unsafe_allow_html=True)
-                #Tabla con los extras incluidos o aviso si solo hubo notas
-                with docDer:
-                    if listaExtras:
-                        dfDetalleDoc = pd.DataFrame(listaExtras)
-                        st.dataframe(
-                            _estilizar_tabla(dfDetalleDoc),
-                            use_container_width=True,
-                            hide_index=True,
-                            column_config={
-                                "nombre": st.column_config.TextColumn("Extra incluido"),
-                                "precio": st.column_config.NumberColumn("Precio", format="$%.2f"),
-                            },
-                        )
-                    else:
-                        st.info("Este pedido solo registró notas, sin extras adicionales.")
-            else:
-                st.warning("No se encontró el detalle de este ticket.")
-
-    except Exception as exc:
-        st.error(f"Error al consultar complementos: {exc}")
-    finally:
-        # Cerramos la conexion de MongoDB pase lo que pase
-        if cliente is not None:
-            cliente.close()
 
 
 def _vista_productos(engine):
     """Muestra los productos y deja agregar, editar, surtir o quitar cosas del menu"""
     st.subheader("Carta de Productos y Almacén")
 
-    # mapea cada categoria del menu con su tabla fisica en postgresql y su llave primaria
     tablasInfo = {
-        "bebida_caliente": {
-            "tabla": "public.bebidas_calientes",
-            "col_id": "id_bebida_caliente",
-            "etiqueta": "Café Caliente",
-            "ejemplo": "CAL-011",
-        },
-        "bebida_fria": {
-            "tabla": "public.bebidas_frias",
-            "col_id": "id_bebida_fria",
-            "etiqueta": "Café Frío",
-            "ejemplo": "FRI-011",
-        },
-        "reposteria": {
-            "tabla": "public.reposteria",
-            "col_id": "id_reposteria",
-            "etiqueta": "Repostería",
-            "ejemplo": "REP-011",
-        },
+        "bebida_caliente": {"tabla": "public.bebidas_calientes", "col_id": "id_bebida_caliente", "etiqueta": "Café Caliente"},
+        "bebida_fria": {"tabla": "public.bebidas_frias", "col_id": "id_bebida_fria", "etiqueta": "Café Frío"},
+        "reposteria": {"tabla": "public.reposteria", "col_id": "id_reposteria", "etiqueta": "Repostería"},
     }
 
-    # consulta y unifica los productos de las tres tablas del menu en un solo dataframe
-    with engine.connect() as conn:
-        dfCat = pd.read_sql(
-            text("""
-                SELECT
-                    'bebida_caliente' AS categoria,
-                    id_bebida_caliente AS id_item,
-                    clave,
-                    nombre,
-                    precio_base,
-                    stock_unidades
-                FROM public.bebidas_calientes
-                UNION ALL
-                SELECT
-                    'bebida_fria' AS categoria,
-                    id_bebida_fria AS id_item,
-                    clave,
-                    nombre,
-                    precio_base,
-                    stock_unidades
-                FROM public.bebidas_frias
-                UNION ALL
-                SELECT
-                    'reposteria' AS categoria,
-                    id_reposteria AS id_item,
-                    clave,
-                    nombre,
-                    precio_base,
-                    stock_unidades
-                FROM public.reposteria
-                ORDER BY categoria, id_item;
-            """),
-            conn,
-        )
+    dfCat = _catalogo_general(engine, "todos")
 
-    # calcula los indicadores generales de inventario y valorizacion en barra
     totalArticulos = len(dfCat)
-    unidadesTotales = int(dfCat["stock_unidades"].sum()) if not dfCat.empty else 0
-    valorAlmacen = float((dfCat["precio_base"] * dfCat["stock_unidades"]).sum()) if not dfCat.empty else 0.0
-    alertasStock = int((dfCat["stock_unidades"] < 10).sum()) if not dfCat.empty else 0
+    unidadesTotales = int(dfCat["stock_unidades"].fillna(0).sum()) if not dfCat.empty else 0
+    valorAlmacen = float((dfCat["precio_base"].fillna(0) * dfCat["stock_unidades"].fillna(0)).sum()) if not dfCat.empty else 0.0
+    alertasStock = int((dfCat["stock_unidades"].fillna(0) < 10).sum()) if not dfCat.empty else 0
 
-    # dibuja la franja superior estilo pizarra con el resumen rapido del almacen
     st.markdown(f"""
         <div class="franja-pizarra">
             <div class="pizarra-bloque">
-                <div class="pizarra-etiqueta">Variedades en carta</div>
+                <div class="pizarra-etiqueta">Variedades</div>
                 <div class="pizarra-dato">{totalArticulos} productos</div>
             </div>
             <div class="pizarra-bloque">
-                <div class="pizarra-etiqueta">Unidades en existencia</div>
+                <div class="pizarra-etiqueta">Existencias</div>
                 <div class="pizarra-dato">{unidadesTotales} uds.</div>
             </div>
             <div class="pizarra-bloque">
@@ -3032,7 +2666,6 @@ def _vista_productos(engine):
         </div>
     """, unsafe_allow_html=True)
 
-    # divide la vista en la vitrina de tarjetas a la izquierda y el panel crud a la derecha
     colVitrina, colEstacion = st.columns([1.45, 1], gap="large")
 
     with colVitrina:
@@ -3045,19 +2678,17 @@ def _vista_productos(engine):
             key="radio_vitrina_prod",
         )
 
-        # filtra los articulos de la categoria elegida para mostrarlos en cuadricula de 2 columnas
-        dfSubVitrina = dfCat[dfCat["categoria"] == catVista] if not dfCat.empty else pd.DataFrame()
+        dfSubVitrina = dfCat[dfCat["tipo_menu"] == catVista] if not dfCat.empty else pd.DataFrame()
         if dfSubVitrina.empty:
-            st.info("No hay artículos registrados en esta sección de la carta.")
+            st.info("No hay artículos en esta sección.")
         else:
             colsGrid = st.columns(2)
             for idx, (_, prod) in enumerate(dfSubVitrina.iterrows()):
-                # define el color y el porcentaje de la barra visual segun el nivel de stock
-                stockActual = int(prod["stock_unidades"])
+                stockActual = int(prod["stock_unidades"] or 0)
                 porcentaje = min(100, int((stockActual / 40) * 100))
                 if stockActual == 0:
                     colorBarra = "#C97A7E"
-                    estadoTxt = "Agotado en barra"
+                    estadoTxt = "Agotado"
                 elif stockActual < 10:
                     colorBarra = "#D4A373"
                     estadoTxt = f"Stock bajo · {stockActual} uds."
@@ -3065,20 +2696,14 @@ def _vista_productos(engine):
                     colorBarra = "#6B8E6E"
                     estadoTxt = f"Disponible · {stockActual} uds."
 
-                # busca la foto local correspondiente al producto o usa el logo por defecto
-                imgProd = _buscar_imagen_producto(
-                    str(prod["categoria"]),
-                    prod.get("clave"),
-                    int(prod["id_item"]),
-                )
-
+                imgProd = _buscar_imagen_producto(str(prod["tipo_menu"]), prod.get("clave"), int(prod["id_item"]))
                 with colsGrid[idx % 2]:
                     st.markdown(f"""
                         <div class="ficha-producto">
                             {_imagen_html(str(imgProd) if imgProd else None, alto=120)}
                             <div class="ficha-encabezado" style="margin-top:8px;">
                                 <span class="sello-clave">{prod['clave']}</span>
-                                <span class="precio-ficha">${float(prod['precio_base']):.2f}</span>
+                                <span class="precio-ficha">${float(prod['precio_base'] or 0):.2f}</span>
                             </div>
                             <div class="nombre-ficha">{prod['nombre']}</div>
                             <div style="font-size:12px;color:#6F4E37;font-weight:600;">{estadoTxt}</div>
@@ -3087,7 +2712,6 @@ def _vista_productos(engine):
                             </div>
                         </div>
                     """, unsafe_allow_html=True)
-                    # boton rapido para sumar 10 unidades directo al inventario en postgresql
                     if st.button(f"+10 uds. a {prod['clave']}", key=f"surtir_{catVista}_{prod['id_item']}", use_container_width=True):
                         info = tablasInfo[catVista]
                         try:
@@ -3102,6 +2726,11 @@ def _vista_productos(engine):
 
     with colEstacion:
         st.markdown("#### Estación de Catálogo")
+
+        actualizadoOk = st.session_state.pop("prod_actualizado_ok", False)
+        if actualizadoOk:
+            st.session_state["radio_accion_prod"] = "Nuevo artículo"
+
         accion = st.radio(
             "Operación:",
             options=["Nuevo artículo", "Editar producto", "Quitar de carta"],
@@ -3109,31 +2738,29 @@ def _vista_productos(engine):
             key="radio_accion_prod",
         )
 
-        # apartado para registrar un producto nuevo calculando su id y clave automaticamente
         if accion == "Nuevo artículo":
             catN = st.selectbox(
-                "Sección del menú *",
+                "Sección *",
                 options=["bebida_caliente", "bebida_fria", "reposteria"],
                 format_func=lambda k: tablasInfo[k]["etiqueta"],
                 key="sel_cat_nuevo_prod",
             )
-            idAuto, claveAuto = _siguiente_id_y_clave_producto(engine, catN)
+            with engine.connect() as conn:
+                idAuto, claveAuto = _siguiente_id_y_clave_producto(conn, catN)
 
             with st.form("form_nuevo_producto", clear_on_submit=True):
                 st.markdown('<div class="seccion-form">Alta en la carta</div>', unsafe_allow_html=True)
-
                 cId, cCl = st.columns(2)
-                cId.text_input("ID automático (PostgreSQL)", value=str(idAuto), disabled=True)
-                cCl.text_input("Clave automática (PostgreSQL)", value=claveAuto, disabled=True)
-
+                cId.text_input("ID automático", value=str(idAuto), disabled=True)
+                cCl.text_input("Clave automática", value=claveAuto, disabled=True)
                 nomN = st.text_input("Nombre del producto *", placeholder="Ej. Moka Blanco")
                 cP1, cP2 = st.columns(2)
                 preN = cP1.number_input("Precio ($) *", min_value=1.0, value=48.0, step=1.0)
                 stkN = cP2.number_input("Stock inicial *", min_value=0, value=25, step=1)
-                st.caption("Si no tiene imagen propia en data/menu/, se asignará automáticamente data/logo.jpeg.")
-
-                st.markdown("<br>", unsafe_allow_html=True)
                 btnAlta = st.form_submit_button("Agregar a la carta", type="primary", use_container_width=True)
+
+            if actualizadoOk:
+                st.success("Artículo actualizado correctamente.")
 
             if btnAlta:
                 if not nomN.strip():
@@ -3141,61 +2768,49 @@ def _vista_productos(engine):
                 else:
                     info = tablasInfo[catN]
                     try:
-                        # Volvemos a calcular id y clave al guardar por si alguien mas agrego algo antes
-                        idFinal, claveFinal = _siguiente_id_y_clave_producto(engine, catN)
                         with engine.begin() as conn:
+                            idFinal, claveFinal = _siguiente_id_y_clave_producto(conn, catN)
                             conn.execute(
                                 text(f"""
                                     INSERT INTO {info['tabla']} ({info['col_id']}, clave, nombre, precio_base, stock_unidades)
                                     VALUES (:id_item, :clave, :nombre, :precio, :stock);
                                 """),
-                                {
-                                    "id_item": int(idFinal),
-                                    "clave": claveFinal,
-                                    "nombre": nomN.strip(),
-                                    "precio": float(preN),
-                                    "stock": int(stkN),
-                                },
+                                {"id_item": int(idFinal), "clave": claveFinal, "nombre": nomN.strip(), "precio": float(preN), "stock": int(stkN)},
                             )
-                        st.success(f"'{nomN.strip()}' agregado con ID #{idFinal} y clave {claveFinal}. Ya está disponible para el cajero.")
+                        st.success(f"'{nomN.strip()}' agregado ({claveFinal}).")
                         st.rerun()
                     except Exception as e:
                         st.error(f"Error al registrar: {error_pg(e)}")
 
-        # apartado para modificar el nombre, precio base o existencias de un articulo existente
         elif accion == "Editar producto":
             catE = st.selectbox(
-                "Sección del menú:",
+                "Sección:",
                 options=["bebida_caliente", "bebida_fria", "reposteria"],
                 format_func=lambda k: tablasInfo[k]["etiqueta"],
                 key="sel_cat_edit_lat",
             )
-            dfE = _catalogo(engine, catE)
+            dfE = dfCat[dfCat["tipo_menu"] == catE] if not dfCat.empty else pd.DataFrame()
             if dfE.empty:
                 st.info("No hay artículos en esta sección.")
             else:
-                idsE = dfE["id_item"].tolist()
-                mapaE = dfE.set_index("id_item").to_dict("index")
-                idE = st.selectbox(
+                mapaE = {int(k): v for k, v in dfE.set_index("id_item").to_dict("index").items()}
+                idE = int(st.selectbox(
                     "Artículo:",
-                    options=idsE,
+                    options=list(mapaE.keys()),
                     format_func=lambda i: f"{mapaE[i]['clave']} · {mapaE[i]['nombre']}",
                     key="sel_item_edit_lat",
-                )
+                ))
                 actual = mapaE[idE]
                 with st.form("form_editar_producto"):
-                    st.markdown('<div class="seccion-form">Ajuste de precio e inventario</div>', unsafe_allow_html=True)
-                    nomE = st.text_input("Nombre", value=actual["nombre"])
+                    nomE = st.text_input("Nombre", value=str(actual["nombre"]))
                     cE1, cE2 = st.columns(2)
-                    preE = cE1.number_input("Precio ($)", min_value=1.0, value=float(actual["precio_base"]), step=1.0)
-                    stkE = cE2.number_input("Existencias", min_value=0, value=int(actual["stock_unidades"]), step=1)
-
-                    st.markdown("<br>", unsafe_allow_html=True)
+                    preE = cE1.number_input("Precio ($)", min_value=1.0, value=float(actual["precio_base"] or 1.0), step=1.0)
+                    stkE = cE2.number_input("Existencias", min_value=0, value=int(actual["stock_unidades"] or 0), step=1)
                     btnEd = st.form_submit_button("Actualizar artículo", type="primary", use_container_width=True)
 
                 if btnEd:
                     if not nomE.strip():
-                        st.warning("El nombre no puede quedar vacío.")
+                        st.warning("El nombre no puede estar vacío.")
                     else:
                         info = tablasInfo[catE]
                         try:
@@ -3206,58 +2821,51 @@ def _vista_productos(engine):
                                         SET nombre = :nombre, precio_base = :precio, stock_unidades = :stock
                                         WHERE {info['col_id']} = :id;
                                     """),
-                                    {
-                                        "nombre": nomE.strip(),
-                                        "precio": float(preE),
-                                        "stock": int(stkE),
-                                        "id": int(idE),
-                                    },
+                                    {"nombre": nomE.strip(), "precio": float(preE), "stock": int(stkE), "id": int(idE)},
                                 )
-                            st.success("Cambios guardados.")
+                            st.session_state["prod_actualizado_ok"] = True
                             st.rerun()
                         except Exception as e:
                             st.error(f"Error al actualizar: {error_pg(e)}")
 
-        # apartado para eliminar un producto del catalogo si aun no tiene ventas asociadas
         else:
             catD = st.selectbox(
-                "Sección del menú:",
+                "Sección:",
                 options=["bebida_caliente", "bebida_fria", "reposteria"],
                 format_func=lambda k: tablasInfo[k]["etiqueta"],
                 key="sel_cat_del_lat",
             )
-            dfD = _catalogo(engine, catD)
+            dfD = dfCat[dfCat["tipo_menu"] == catD] if not dfCat.empty else pd.DataFrame()
             if dfD.empty:
                 st.info("No hay artículos en esta sección.")
             else:
-                idsD = dfD["id_item"].tolist()
-                mapaD = dfD.set_index("id_item").to_dict("index")
-                idD = st.selectbox(
+                mapaD = {int(k): v for k, v in dfD.set_index("id_item").to_dict("index").items()}
+                idD = int(st.selectbox(
                     "Artículo a retirar:",
-                    options=idsD,
-                    format_func=lambda i: f"{mapaD[i]['clave']} · {mapaD[i]['nombre']} (${mapaD[i]['precio_base']:.2f})",
+                    options=list(mapaD.keys()),
+                    format_func=lambda i: f"{mapaD[i]['clave']} · {mapaD[i]['nombre']}",
                     key="sel_item_del_lat",
-                )
+                ))
                 st.markdown("""
                     <div class="caja-baja">
                         <div class="dato-item">
-                            Si el producto ya tiene ventas registradas, deja su stock en <strong>0</strong> en la pestaña de edición para mantener intactos los tickets.
+                            Si el producto tiene ventas registradas, deja su stock en <strong>0</strong> en edición para no afectar tickets históricos.
                         </div>
-                    </div>
+                    </div><br>
                 """, unsafe_allow_html=True)
-                st.markdown("<br>", unsafe_allow_html=True)
                 if st.button("Eliminar de la carta", type="primary", use_container_width=True, key="btn_borrar_lat"):
                     info = tablasInfo[catD]
                     try:
                         with engine.begin() as conn:
-                            conn.execute(
-                                text(f"DELETE FROM {info['tabla']} WHERE {info['col_id']} = :id;"),
-                                {"id": int(idD)},
-                            )
-                        st.success("Artículo eliminado.")
+                            conn.execute(text(f"DELETE FROM {info['tabla']} WHERE {info['col_id']} = :id;"), {"id": int(idD)})
+                        st.session_state["prod_eliminado_ok"] = True
                         st.rerun()
                     except Exception as e:
                         st.error(f"No se pudo eliminar: {error_pg(e)}")
+
+            if st.session_state.pop("prod_eliminado_ok", False):
+                st.success("Producto eliminado correctamente.")
+
 
 def _compuesto(partes: list) -> str | None:
     """Da formato de texto con parentesis para guardar campos compuestos"""
@@ -3274,9 +2882,7 @@ def _compuesto(partes: list) -> str | None:
             if any(ch in s for ch in [",", "(", ")", '"', " "]):
                 s = f'"{s}"'
             limpios.append(s)
-    if not hayDato:
-        return None
-    return f"({','.join(limpios)})"
+    return f"({','.join(limpios)})" if hayDato else None
 
 
 def _vista_empleados(engine, usuario: dict):
@@ -3287,8 +2893,7 @@ def _vista_empleados(engine, usuario: dict):
         dfEmp = pd.read_sql(
             text("""
                 SELECT
-                    id_empleado,
-                    curp,
+                    id_empleado, curp,
                     (nombre).primer_nombre AS primer_nombre,
                     (nombre).apellidop AS apellidop,
                     (nombre).apellidom AS apellidom,
@@ -3296,10 +2901,7 @@ def _vista_empleados(engine, usuario: dict):
                     (direccion).numero AS numero,
                     (direccion).colonia AS colonia,
                     (direccion).ciudad AS ciudad,
-                    rol,
-                    salario,
-                    id_supervisor,
-                    activo
+                    rol, salario, id_supervisor, activo
                 FROM public.empleados
                 ORDER BY id_empleado;
             """),
@@ -3307,8 +2909,9 @@ def _vista_empleados(engine, usuario: dict):
         )
 
     totalPersonal = len(dfEmp)
-    activosTotales = int(dfEmp["activo"].sum()) if not dfEmp.empty else 0
-    nominaTotal = float(dfEmp.loc[dfEmp["activo"] == True, "salario"].sum()) if not dfEmp.empty else 0.0
+    activosMask = dfEmp["activo"].fillna(False).astype(bool) if not dfEmp.empty else pd.Series(dtype=bool)
+    activosTotales = int(activosMask.sum())
+    nominaTotal = float(dfEmp.loc[activosMask, "salario"].fillna(0).sum()) if not dfEmp.empty else 0.0
 
     k1, k2, k3 = st.columns(3)
     with k1:
@@ -3328,62 +2931,72 @@ def _vista_empleados(engine, usuario: dict):
     with k3:
         st.markdown(f"""
             <div class="tarjeta-destacada">
-                <div style="font-size:13px;opacity:0.92;margin-bottom:6px;">Nómina activa mensual</div>
+                <div style="font-size:13px;opacity:0.92;margin-bottom:6px;">Nómina activa</div>
                 <div style="font-size:28px;font-weight:800;">${nominaTotal:,.2f}</div>
             </div>
         """, unsafe_allow_html=True)
-    st.markdown("<br>", unsafe_allow_html=True)
 
+    st.markdown("")
     st.markdown("#### Directorio de empleados")
-    st.dataframe(
-        _estilizar_tabla(dfEmp),
-        use_container_width=True,
-        hide_index=True,
-        column_config={
-            "id_empleado": st.column_config.NumberColumn("ID", format="%d"),
-            "curp": st.column_config.TextColumn("CURP"),
-            "primer_nombre": st.column_config.TextColumn("Nombre"),
-            "apellidop": st.column_config.TextColumn("Apellido paterno"),
-            "apellidom": st.column_config.TextColumn("Apellido materno"),
-            "calle": st.column_config.TextColumn("Calle"),
-            "numero": st.column_config.TextColumn("Núm."),
-            "colonia": st.column_config.TextColumn("Colonia"),
-            "ciudad": st.column_config.TextColumn("Ciudad"),
-            "rol": st.column_config.TextColumn("Puesto"),
-            "salario": st.column_config.NumberColumn("Salario", format="$%.2f"),
-            "id_supervisor": st.column_config.TextColumn("CURP Supervisor"),
-            "activo": st.column_config.CheckboxColumn("Activo"),
-        },
+
+    filasEmpHtml = []
+    for _, r in dfEmp.iterrows():
+        nomCompleto = " ".join(x for x in [str(r["primer_nombre"] or ""), str(r["apellidop"] or ""), str(r["apellidom"] or "")] if x.strip())
+        dirParts = [str(r["calle"] or "").strip(), f"#{r['numero']}" if str(r["numero"] or "").strip() else "", str(r["colonia"] or "").strip(), str(r["ciudad"] or "").strip()]
+        domicilio = ", ".join(p for p in dirParts if p) or "Sin domicilio"
+        estadoPill = '<span class="pill-estado-ok">Activo</span>' if bool(r["activo"]) else '<span class="pill-inactivo">Inactivo</span>'
+        supTxt = str(r["id_supervisor"]).strip() if pd.notna(r["id_supervisor"]) and str(r["id_supervisor"]).strip() else "—"
+        filasEmpHtml.append(
+            f'<tr>'
+            f'<td style="font-weight:700;">#{int(r["id_empleado"])}</td>'
+            f'<td style="font-family:monospace;font-size:12.5px;">{r["curp"]}</td>'
+            f'<td style="font-weight:700;">{nomCompleto}</td>'
+            f'<td><span class="pill-cat" style="text-transform:capitalize;">{r["rol"]}</span></td>'
+            f'<td style="font-weight:700;color:#5D4037;">${float(r["salario"] or 0):,.2f}</td>'
+            f'<td style="font-size:12.5px;color:#6D4C41;">{domicilio}</td>'
+            f'<td style="font-family:monospace;font-size:12px;color:#795548;">{supTxt}</td>'
+            f'<td>{estadoPill}</td>'
+            f'</tr>'
+        )
+
+    tablaEmpHtml = (
+        '<div class="emp-board">'
+        '<table class="emp-table">'
+        '<thead><tr>'
+        '<th>ID</th><th>CURP</th><th>Nombre completo</th><th>Puesto</th>'
+        '<th>Salario</th><th>Domicilio</th><th>Supervisor</th><th>Estado</th>'
+        '</tr></thead>'
+        f'<tbody>{"".join(filasEmpHtml)}</tbody>'
+        '</table>'
+        '</div>'
     )
+    st.markdown(tablaEmpHtml, unsafe_allow_html=True)
 
     st.markdown("<br>", unsafe_allow_html=True)
     tAlta, tEditar, tBaja = st.tabs(["Registrar nuevo", "Actualizar datos", "Baja o eliminación"])
-
     rolesDisponibles = ["cajero", "supervisor", "barista", "gerente"]
 
     with tAlta:
         with st.form("alta_emp", clear_on_submit=True):
-            st.markdown('<div class="seccion-form">1. Identidad y datos personales</div>', unsafe_allow_html=True)
+            st.markdown('<div class="seccion-form">1. Identidad</div>', unsafe_allow_html=True)
             c1, c2, c3, c4 = st.columns(4)
-            curp = c1.text_input("CURP *", max_chars=18, placeholder="Ej. PERJ990101HVZRR01")
-            nombre = c2.text_input("Nombre *", placeholder="Ej. Sofía")
-            apellidop = c3.text_input("Apellido paterno *", placeholder="Ej. Ramírez")
-            apellidom = c4.text_input("Apellido materno", placeholder="Ej. López")
+            curp = c1.text_input("CURP *", max_chars=18)
+            nombre = c2.text_input("Nombre *")
+            apellidop = c3.text_input("Apellido paterno *")
+            apellidom = c4.text_input("Apellido materno")
 
-            st.markdown('<div class="seccion-form">2. Puesto y compensación</div>', unsafe_allow_html=True)
+            st.markdown('<div class="seccion-form">2. Puesto y salario</div>', unsafe_allow_html=True)
             c5, c6, c7 = st.columns(3)
             rol = c5.selectbox("Puesto *", options=rolesDisponibles)
             salario = c6.number_input("Salario mensual *", min_value=0.0, value=12000.0, step=500.0)
-            sup = c7.selectbox("CURP del supervisor", options=["Sin supervisor"] + dfEmp["curp"].dropna().tolist())
+            sup = c7.selectbox("CURP supervisor", options=["Sin supervisor"] + dfEmp["curp"].dropna().tolist())
 
             st.markdown('<div class="seccion-form">3. Domicilio</div>', unsafe_allow_html=True)
             c8, c9, c10, c11 = st.columns(4)
-            calle = c8.text_input("Calle", placeholder="Ej. Av. Xalapa")
-            numero = c9.text_input("Número", placeholder="Ej. 120")
-            colonia = c10.text_input("Colonia", placeholder="Ej. Centro")
-            ciudad = c11.text_input("Ciudad", placeholder="Ej. Xalapa")
-
-            st.markdown("<br>", unsafe_allow_html=True)
+            calle = c8.text_input("Calle")
+            numero = c9.text_input("Número")
+            colonia = c10.text_input("Colonia")
+            ciudad = c11.text_input("Ciudad")
             guardar = st.form_submit_button("Guardar empleado", type="primary")
 
         if guardar:
@@ -3406,7 +3019,7 @@ def _vista_empleados(engine, usuario: dict):
                             """),
                             {"curp": curp.strip().upper(), "nom": nomC, "dir": dirC, "rol": rol, "sal": float(salario), "sup": supVal},
                         )
-                    st.success("Empleado registrado correctamente.")
+                    st.success("Empleado registrado.")
                     st.rerun()
                 except Exception as e:
                     st.error(f"Error al agregar: {error_pg(e)}")
@@ -3415,26 +3028,21 @@ def _vista_empleados(engine, usuario: dict):
         if dfEmp.empty:
             st.info("No hay empleados registrados.")
         else:
-            ids = dfEmp["id_empleado"].tolist()
-            mapa = dfEmp.set_index("id_empleado").to_dict("index")
-            idSel = st.selectbox("Selecciona empleado:", options=ids, format_func=lambda i: f"#{i} · {mapa[i]['primer_nombre']} {mapa[i]['apellidop']} ({mapa[i]['rol']})")
+            mapa = {int(k): v for k, v in dfEmp.set_index("id_empleado").to_dict("index").items()}
+            idSel = int(st.selectbox("Empleado:", options=list(mapa.keys()), format_func=lambda i: f"#{i} · {mapa[i]['primer_nombre']} {mapa[i]['apellidop']} ({mapa[i]['rol']})"))
             emp = mapa[idSel]
 
             with st.form("editar_emp"):
-                st.markdown('<div class="seccion-form">1. Nombre completo</div>', unsafe_allow_html=True)
                 e1, e2, e3 = st.columns(3)
-                n1 = e1.text_input("Nombre", value=emp["primer_nombre"] or "")
-                n2 = e2.text_input("Apellido paterno", value=emp["apellidop"] or "")
-                n3 = e3.text_input("Apellido materno", value=emp["apellidom"] or "")
+                n1 = e1.text_input("Nombre", value=str(emp["primer_nombre"] or ""))
+                n2 = e2.text_input("Apellido paterno", value=str(emp["apellidop"] or ""))
+                n3 = e3.text_input("Apellido materno", value=str(emp["apellidom"] or ""))
 
-                st.markdown('<div class="seccion-form">2. Condiciones laborales</div>', unsafe_allow_html=True)
                 e4, e5, e6 = st.columns(3)
                 idxRol = rolesDisponibles.index(emp["rol"]) if emp["rol"] in rolesDisponibles else 0
                 rSel = e4.selectbox("Puesto", options=rolesDisponibles, index=idxRol)
-                salSel = e5.number_input("Salario mensual", min_value=0.0, value=float(emp["salario"]), step=500.0)
-                actSel = e6.checkbox("Empleado activo en turno", value=bool(emp["activo"]))
-
-                st.markdown("<br>", unsafe_allow_html=True)
+                salSel = e5.number_input("Salario mensual", min_value=0.0, value=float(emp["salario"] or 0.0), step=500.0)
+                actSel = e6.checkbox("Activo en turno", value=bool(emp["activo"]))
                 actualizar = st.form_submit_button("Guardar cambios", type="primary")
 
             if actualizar:
@@ -3454,23 +3062,12 @@ def _vista_empleados(engine, usuario: dict):
                     st.error(f"Error al actualizar: {error_pg(e)}")
 
     with tBaja:
-        # Evitamos que el usuario actual se borre o se desactive a si mismo por accidente
-        idsBaja = [i for i in dfEmp["id_empleado"].tolist() if int(i) != int(usuario["id_empleado"])]
+        idsBaja = [int(i) for i in dfEmp["id_empleado"].tolist() if int(i) != int(usuario["id_empleado"])]
         if not idsBaja:
-            st.info("No hay otros empleados disponibles para dar de baja.")
+            st.info("No hay otros empleados disponibles.")
         else:
-            mapa = dfEmp.set_index("id_empleado").to_dict("index")
-            st.markdown("""
-                <div class="caja-baja">
-                    <div class="tarjeta-kpi-titulo">Control de bajas de personal</div>
-                    <div class="dato-item">
-                        Puedes <strong>desactivar el turno</strong> para conservar su historial de ventas, o <strong>eliminar definitivamente</strong> si el empleado aún no tiene pedidos registrados.
-                    </div>
-                </div>
-            """, unsafe_allow_html=True)
-            st.markdown("<br>", unsafe_allow_html=True)
-
-            idDel = st.selectbox("Selecciona empleado:", options=idsBaja, format_func=lambda i: f"#{i} · {mapa[i]['primer_nombre']} {mapa[i]['apellidop']} ({mapa[i]['curp']})")
+            mapa = {int(k): v for k, v in dfEmp.set_index("id_empleado").to_dict("index").items()}
+            idDel = int(st.selectbox("Empleado:", options=idsBaja, format_func=lambda i: f"#{i} · {mapa[i]['primer_nombre']} {mapa[i]['apellidop']} ({mapa[i]['curp']})"))
             b1, b2 = st.columns(2)
             with b1:
                 if st.button("Desactivar turno", type="secondary", use_container_width=True):
@@ -3517,22 +3114,20 @@ def mostrar_panel_cafeteria(engine, usuario: dict):
                 <div class="dato-item"><strong>CURP:</strong> {usuario['curp']}</div>
                 <div class="dato-item"><strong>ID Empleado:</strong> #{usuario['id_empleado']}</div>
                 <div class="dato-item"><strong>Fecha:</strong> {fechaHoy}</div>
-                <div class="dato-item"><strong>Turno:</strong> Activo</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-        st.markdown("#### Panel Operativo")
-        st.caption("• Catálogos: Calientes, Frías y Repostería")
-        st.caption("• Extras y notas por unidad en MongoDB")
-        st.caption("• Cobro, stock, CSV y tickets en PostgreSQL")
+        st.markdown("Persistencia Políglota")
+        st.caption("• PostgreSQL: Transacciones, tipos compuestos y stock")
+        st.caption("• MongoDB: Extras y notas embebidas por unidad")
 
         st.markdown("---")
         if st.button("Cerrar sesión", use_container_width=True, key="btn_cerrar_sesion_side"):
             st.session_state.usuario_logueado = None
-            st.session_state.pop("ticket_recien_cobrado", None)
-            st.session_state.pop("carrito_unidades", None)
+            for k in ("ticket_recien_cobrado", "carrito_unidades", "ventas_folio_activo", "ventas_folio_select_widget", "ventas_modo_accion"):
+                st.session_state.pop(k, None)
             st.rerun()
 
     st.title("Cafetería Aromitz")
@@ -3548,7 +3143,6 @@ def mostrar_panel_cafeteria(engine, usuario: dict):
 
     if rol == "barista":
         st.error("Acceso restringido: el rol **barista** no tiene acceso a este panel.")
-        st.info("Cierra sesión o ingresa con una cuenta autorizada (cajero, supervisor o gerente).")
         return
 
     if rol == "cajero":
@@ -3557,15 +3151,6 @@ def mostrar_panel_cafeteria(engine, usuario: dict):
             _apartado_pos(engine, usuario, extrasMenu)
         with tabVentas:
             _apartado_ventas(engine, usuario, extrasMenu)
-
-    elif rol == "supervisor":
-        tabPedidos, tabVentas, tabProductos = st.tabs(["Pedidos", "Ventas", "Productos"])
-        with tabPedidos:
-            _apartado_pos(engine, usuario, extrasMenu)
-        with tabVentas:
-            _apartado_ventas(engine, usuario, extrasMenu)
-        with tabProductos:
-            _vista_productos(engine)
 
     elif rol == "gerente":
         tPedidos, tVentasCajero, tVentas, tProd, tEmp = st.tabs(
@@ -3583,4 +3168,4 @@ def mostrar_panel_cafeteria(engine, usuario: dict):
             _vista_empleados(engine, usuario)
 
     else:
-        st.warning(f"El rol '{rol}' no tiene permisos asignados en este módulo.")
+        st.warning(f"El rol '{rol}' no tiene permisos asignados.")
