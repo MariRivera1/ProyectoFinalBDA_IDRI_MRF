@@ -2442,7 +2442,7 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
 
     with colDetalle:
         
-        # construye el desglose visual de productos, extras y notas del ticket
+        #construye el desglose visual de productos, extras y notas del ticket
         lineasResumenHtml = ""
         for it in itemsTicket:
             exTxt = ", ".join(x["nombre"] for x in it["extras"]) if it["extras"] else "Sin extras"
@@ -2473,7 +2473,7 @@ def _apartado_ventas(engine, usuario: dict, extras_menu: dict[str, dict]):
             unsafe_allow_html=True,
         )
 
-        # botones para descargar el comprobante en txt o mandarlo a imprimir
+        #botones para descargar el comprobante en txt o mandarlo a imprimir
         st.markdown("")
         bDesc, bImp = st.columns(2)
         with bDesc:
@@ -2617,6 +2617,7 @@ def _vista_ventas(engine):
     """Muestra los numeros generales de ventas, graficas y los extras pedidos"""
     st.subheader("Ventas e Ingresos")
 
+    #Etiquetas visibles para el selector de categoria de menu
     etiquetasMenu = {
         "Todos": "Todos los menús",
         "bebida_caliente": "Café Caliente",
@@ -2630,6 +2631,7 @@ def _vista_ventas(engine):
         key="ger_filtro_menu_ventas",
     )
 
+    #Consultamos el detalle de ventas uniendo pedidos, empleados y catalogos de menu
     with engine.connect() as conn:
         df = pd.read_sql(
             text("""
@@ -2657,13 +2659,16 @@ def _vista_ventas(engine):
             conn,
         )
 
+    #Filtramos el DataFrame si el usuario eligio una categoria especifica
     if not df.empty and filtro != "Todos":
         df = df[df["menu"] == filtro]
 
+    #Calculamos los indicadores principales a partir de los registros filtrados
     ticketsTotales = int(df["id_pedido"].nunique()) if not df.empty else 0
     extrasTotales = float(df["subtotal_extras"].sum()) if not df.empty else 0.0
     ingresosTotales = float(df["subtotal_linea"].sum()) if not df.empty else 0.0
 
+    #Renderizamos las tres tarjetas de KPI superiores
     m1, m2, m3 = st.columns(3)
     with m1:
         st.markdown(f"""
@@ -2688,10 +2693,12 @@ def _vista_ventas(engine):
         """, unsafe_allow_html=True)
     st.markdown("<br>", unsafe_allow_html=True)
 
+    #Salimos temprano si no hay ventas para el filtro seleccionado
     if df.empty:
         st.info("Sin registros de ventas.")
         return
 
+    #Preparamos una copia con nombres legibles y etiquetas por defecto para visualizacion
     nombresBonitos = {
         "bebida_caliente": "Café Caliente",
         "bebida_fria": "Café Frío",
@@ -2701,6 +2708,7 @@ def _vista_ventas(engine):
     tablaVisual["menu"] = tablaVisual["menu"].replace(nombresBonitos)
     tablaVisual["id_mongo"] = tablaVisual["id_mongo"].fillna("Sin extras")
 
+    #Mostramos la tabla estilizada del historial de ventas
     st.markdown("#### Historial de ventas")
     st.dataframe(
         _estilizar_tabla(tablaVisual),
@@ -2723,6 +2731,8 @@ def _vista_ventas(engine):
 
     st.markdown("<br>", unsafe_allow_html=True)
     g1, g2 = st.columns([1.35, 1])
+
+    #Grafica horizontal con los 12 productos que generan mayores ingresos
     with g1:
         dfProd = tablaVisual.groupby("producto", as_index=False)["subtotal_linea"].sum().sort_values("subtotal_linea", ascending=True)
         figProd = px.bar(
@@ -2743,6 +2753,7 @@ def _vista_ventas(engine):
         )
         st.plotly_chart(figProd, use_container_width=True)
 
+    #Grafica de dona con la participacion en ingresos por categoria de menu
     with g2:
         dfMenu = tablaVisual.groupby("menu", as_index=False)["subtotal_linea"].sum()
         figMenu = px.pie(
@@ -2773,7 +2784,7 @@ def _vista_ventas(engine):
     try:
         cliente, coleccion = mongo_col()
 
-        # Contamos cuantas veces sale cada extra aunque venga en arreglo o en texto separado por barra
+        #Agregamos en MongoDB el conteo de extras tanto si vienen como arreglo como si vienen separados por '|'
         pipelineExtras = [
             {
                 "$match": {
@@ -2808,6 +2819,8 @@ def _vista_ventas(engine):
         datosAgregados = list(coleccion.aggregate(pipelineExtras))
 
         colRanking, colGrafica = st.columns([1, 1.45], gap="large")
+
+        #Tabla con el ranking completo de complementos solicitados
         with colRanking:
             st.markdown("#### Complementos más pedidos")
             if datosAgregados:
@@ -2826,6 +2839,7 @@ def _vista_ventas(engine):
             else:
                 st.info("No hay complementos registrados todavía.")
 
+        #Grafica de barras con los 10 extras mas pedidos
         with colGrafica:
             st.markdown("#### Top 10 más solicitados")
             if datosAgregados:
@@ -2850,6 +2864,7 @@ def _vista_ventas(engine):
         st.markdown("<br>", unsafe_allow_html=True)
         st.markdown("#### Detalle de extras por ticket")
 
+        #Obtenemos las referencias base de MongoDB sin duplicados ni sufijos de unidad
         idsDisponibles = []
         vistosRef = set()
         for rawRef in df["id_mongo"].dropna().tolist():
@@ -2866,6 +2881,7 @@ def _vista_ventas(engine):
                 options=idsDisponibles,
                 key="sel_mongo_ventas",
             )
+            #Consultamos el documento correspondiente en MongoDB para mostrar su desglose
             documento = coleccion.find_one(
                 {"id_mongo": idElegido},
                 {
@@ -2881,6 +2897,7 @@ def _vista_ventas(engine):
                 },
             )
             if documento:
+                #Respaldamos el nombre del producto desde SQL si el documento no lo trae directo
                 filasSql = df[df["id_mongo"].fillna("").astype(str).str.startswith(idElegido)]
                 productoMostrar = documento.get("nombre_producto") or (
                     filasSql["producto"].iloc[0] if not filasSql.empty else "Producto"
@@ -2888,6 +2905,7 @@ def _vista_ventas(engine):
                 listaExtras = _desglosar_extras_mongo(documento)
 
                 docIzq, docDer = st.columns([1, 1.2])
+                #Tarjeta con datos generales y notas del pedido
                 with docIzq:
                     st.markdown(f"""
                         <div class="caja-documento">
@@ -2899,6 +2917,7 @@ def _vista_ventas(engine):
                             <div class="dato-item"><strong>Notas del cliente:</strong> {documento.get("notas_extra") or "Sin notas"}</div>
                         </div>
                     """, unsafe_allow_html=True)
+                #Tabla con los extras incluidos o aviso si solo hubo notas
                 with docDer:
                     if listaExtras:
                         dfDetalleDoc = pd.DataFrame(listaExtras)
@@ -2919,5 +2938,311 @@ def _vista_ventas(engine):
     except Exception as exc:
         st.error(f"Error al consultar complementos: {exc}")
     finally:
+        # Cerramos la conexion de MongoDB pase lo que pase
         if cliente is not None:
             cliente.close()
+
+
+def _vista_productos(engine):
+    """Muestra los productos y deja agregar, editar, surtir o quitar cosas del menu"""
+    st.subheader("Carta de Productos y Almacén")
+
+    tablasInfo = {
+        "bebida_caliente": {
+            "tabla": "public.bebidas_calientes",
+            "col_id": "id_bebida_caliente",
+            "etiqueta": "Café Caliente",
+            "ejemplo": "CAL-011",
+        },
+        "bebida_fria": {
+            "tabla": "public.bebidas_frias",
+            "col_id": "id_bebida_fria",
+            "etiqueta": "Café Frío",
+            "ejemplo": "FRI-011",
+        },
+        "reposteria": {
+            "tabla": "public.reposteria",
+            "col_id": "id_reposteria",
+            "etiqueta": "Repostería",
+            "ejemplo": "REP-011",
+        },
+    }
+
+    with engine.connect() as conn:
+        dfCat = pd.read_sql(
+            text("""
+                SELECT
+                    'bebida_caliente' AS categoria,
+                    id_bebida_caliente AS id_item,
+                    clave,
+                    nombre,
+                    precio_base,
+                    stock_unidades
+                FROM public.bebidas_calientes
+                UNION ALL
+                SELECT
+                    'bebida_fria' AS categoria,
+                    id_bebida_fria AS id_item,
+                    clave,
+                    nombre,
+                    precio_base,
+                    stock_unidades
+                FROM public.bebidas_frias
+                UNION ALL
+                SELECT
+                    'reposteria' AS categoria,
+                    id_reposteria AS id_item,
+                    clave,
+                    nombre,
+                    precio_base,
+                    stock_unidades
+                FROM public.reposteria
+                ORDER BY categoria, id_item;
+            """),
+            conn,
+        )
+
+    totalArticulos = len(dfCat)
+    unidadesTotales = int(dfCat["stock_unidades"].sum()) if not dfCat.empty else 0
+    valorAlmacen = float((dfCat["precio_base"] * dfCat["stock_unidades"]).sum()) if not dfCat.empty else 0.0
+    alertasStock = int((dfCat["stock_unidades"] < 10).sum()) if not dfCat.empty else 0
+
+    st.markdown(f"""
+        <div class="franja-pizarra">
+            <div class="pizarra-bloque">
+                <div class="pizarra-etiqueta">Variedades en carta</div>
+                <div class="pizarra-dato">{totalArticulos} productos</div>
+            </div>
+            <div class="pizarra-bloque">
+                <div class="pizarra-etiqueta">Unidades en existencia</div>
+                <div class="pizarra-dato">{unidadesTotales} uds.</div>
+            </div>
+            <div class="pizarra-bloque">
+                <div class="pizarra-etiqueta">Valor en barra</div>
+                <div class="pizarra-dato">${valorAlmacen:,.2f}</div>
+            </div>
+            <div class="pizarra-bloque">
+                <div class="pizarra-etiqueta">Por reabastecer (&lt;10)</div>
+                <div class="pizarra-dato">{alertasStock} ítems</div>
+            </div>
+        </div>
+    """, unsafe_allow_html=True)
+
+    colVitrina, colEstacion = st.columns([1.45, 1], gap="large")
+
+    with colVitrina:
+        st.markdown("#### Vitrina de Menú")
+        catVista = st.radio(
+            "Explorar carta:",
+            options=["bebida_caliente", "bebida_fria", "reposteria"],
+            format_func=lambda k: tablasInfo[k]["etiqueta"],
+            horizontal=True,
+            key="radio_vitrina_prod",
+        )
+
+        dfSubVitrina = dfCat[dfCat["categoria"] == catVista] if not dfCat.empty else pd.DataFrame()
+        if dfSubVitrina.empty:
+            st.info("No hay artículos registrados en esta sección de la carta.")
+        else:
+            colsGrid = st.columns(2)
+            for idx, (_, prod) in enumerate(dfSubVitrina.iterrows()):
+                stockActual = int(prod["stock_unidades"])
+                porcentaje = min(100, int((stockActual / 40) * 100))
+                if stockActual == 0:
+                    colorBarra = "#C97A7E"
+                    estadoTxt = "Agotado en barra"
+                elif stockActual < 10:
+                    colorBarra = "#D4A373"
+                    estadoTxt = f"Stock bajo · {stockActual} uds."
+                else:
+                    colorBarra = "#6B8E6E"
+                    estadoTxt = f"Disponible · {stockActual} uds."
+
+                imgProd = _buscar_imagen_producto(
+                    str(prod["categoria"]),
+                    prod.get("clave"),
+                    int(prod["id_item"]),
+                )
+
+                with colsGrid[idx % 2]:
+                    st.markdown(f"""
+                        <div class="ficha-producto">
+                            {_imagen_html(str(imgProd) if imgProd else None, alto=120)}
+                            <div class="ficha-encabezado" style="margin-top:8px;">
+                                <span class="sello-clave">{prod['clave']}</span>
+                                <span class="precio-ficha">${float(prod['precio_base']):.2f}</span>
+                            </div>
+                            <div class="nombre-ficha">{prod['nombre']}</div>
+                            <div style="font-size:12px;color:#6F4E37;font-weight:600;">{estadoTxt}</div>
+                            <div class="barra-fondo">
+                                <div style="background-color:{colorBarra};width:{porcentaje}%;height:100%;border-radius:999px;"></div>
+                            </div>
+                        </div>
+                    """, unsafe_allow_html=True)
+                    if st.button(f"+10 uds. a {prod['clave']}", key=f"surtir_{catVista}_{prod['id_item']}", use_container_width=True):
+                        info = tablasInfo[catVista]
+                        try:
+                            with engine.begin() as conn:
+                                conn.execute(
+                                    text(f"UPDATE {info['tabla']} SET stock_unidades = stock_unidades + 10 WHERE {info['col_id']} = :id;"),
+                                    {"id": int(prod["id_item"])},
+                                )
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Error al surtir: {error_pg(e)}")
+
+    with colEstacion:
+        st.markdown("#### Estación de Catálogo")
+        accion = st.radio(
+            "Operación:",
+            options=["Nuevo artículo", "Editar producto", "Quitar de carta"],
+            horizontal=True,
+            key="radio_accion_prod",
+        )
+
+        if accion == "Nuevo artículo":
+            catN = st.selectbox(
+                "Sección del menú *",
+                options=["bebida_caliente", "bebida_fria", "reposteria"],
+                format_func=lambda k: tablasInfo[k]["etiqueta"],
+                key="sel_cat_nuevo_prod",
+            )
+            idAuto, claveAuto = _siguiente_id_y_clave_producto(engine, catN)
+
+            with st.form("form_nuevo_producto", clear_on_submit=True):
+                st.markdown('<div class="seccion-form">Alta en la carta</div>', unsafe_allow_html=True)
+
+                cId, cCl = st.columns(2)
+                cId.text_input("ID automático (PostgreSQL)", value=str(idAuto), disabled=True)
+                cCl.text_input("Clave automática (PostgreSQL)", value=claveAuto, disabled=True)
+
+                nomN = st.text_input("Nombre del producto *", placeholder="Ej. Moka Blanco")
+                cP1, cP2 = st.columns(2)
+                preN = cP1.number_input("Precio ($) *", min_value=1.0, value=48.0, step=1.0)
+                stkN = cP2.number_input("Stock inicial *", min_value=0, value=25, step=1)
+                st.caption("Si no tiene imagen propia en data/menu/, se asignará automáticamente data/logo.jpeg.")
+
+                st.markdown("<br>", unsafe_allow_html=True)
+                btnAlta = st.form_submit_button("Agregar a la carta", type="primary", use_container_width=True)
+
+            if btnAlta:
+                if not nomN.strip():
+                    st.warning("Escribe el nombre del producto.")
+                else:
+                    info = tablasInfo[catN]
+                    try:
+                        # Volvemos a calcular id y clave al guardar por si alguien mas agrego algo antes
+                        idFinal, claveFinal = _siguiente_id_y_clave_producto(engine, catN)
+                        with engine.begin() as conn:
+                            conn.execute(
+                                text(f"""
+                                    INSERT INTO {info['tabla']} ({info['col_id']}, clave, nombre, precio_base, stock_unidades)
+                                    VALUES (:id_item, :clave, :nombre, :precio, :stock);
+                                """),
+                                {
+                                    "id_item": int(idFinal),
+                                    "clave": claveFinal,
+                                    "nombre": nomN.strip(),
+                                    "precio": float(preN),
+                                    "stock": int(stkN),
+                                },
+                            )
+                        st.success(f"'{nomN.strip()}' agregado con ID #{idFinal} y clave {claveFinal}. Ya está disponible para el cajero.")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Error al registrar: {error_pg(e)}")
+
+        elif accion == "Editar producto":
+            catE = st.selectbox(
+                "Sección del menú:",
+                options=["bebida_caliente", "bebida_fria", "reposteria"],
+                format_func=lambda k: tablasInfo[k]["etiqueta"],
+                key="sel_cat_edit_lat",
+            )
+            dfE = _catalogo(engine, catE)
+            if dfE.empty:
+                st.info("No hay artículos en esta sección.")
+            else:
+                idsE = dfE["id_item"].tolist()
+                mapaE = dfE.set_index("id_item").to_dict("index")
+                idE = st.selectbox(
+                    "Artículo:",
+                    options=idsE,
+                    format_func=lambda i: f"{mapaE[i]['clave']} · {mapaE[i]['nombre']}",
+                    key="sel_item_edit_lat",
+                )
+                actual = mapaE[idE]
+                with st.form("form_editar_producto"):
+                    st.markdown('<div class="seccion-form">Ajuste de precio e inventario</div>', unsafe_allow_html=True)
+                    nomE = st.text_input("Nombre", value=actual["nombre"])
+                    cE1, cE2 = st.columns(2)
+                    preE = cE1.number_input("Precio ($)", min_value=1.0, value=float(actual["precio_base"]), step=1.0)
+                    stkE = cE2.number_input("Existencias", min_value=0, value=int(actual["stock_unidades"]), step=1)
+
+                    st.markdown("<br>", unsafe_allow_html=True)
+                    btnEd = st.form_submit_button("Actualizar artículo", type="primary", use_container_width=True)
+
+                if btnEd:
+                    if not nomE.strip():
+                        st.warning("El nombre no puede quedar vacío.")
+                    else:
+                        info = tablasInfo[catE]
+                        try:
+                            with engine.begin() as conn:
+                                conn.execute(
+                                    text(f"""
+                                        UPDATE {info['tabla']}
+                                        SET nombre = :nombre, precio_base = :precio, stock_unidades = :stock
+                                        WHERE {info['col_id']} = :id;
+                                    """),
+                                    {
+                                        "nombre": nomE.strip(),
+                                        "precio": float(preE),
+                                        "stock": int(stkE),
+                                        "id": int(idE),
+                                    },
+                                )
+                            st.success("Cambios guardados.")
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Error al actualizar: {error_pg(e)}")
+
+        else:
+            catD = st.selectbox(
+                "Sección del menú:",
+                options=["bebida_caliente", "bebida_fria", "reposteria"],
+                format_func=lambda k: tablasInfo[k]["etiqueta"],
+                key="sel_cat_del_lat",
+            )
+            dfD = _catalogo(engine, catD)
+            if dfD.empty:
+                st.info("No hay artículos en esta sección.")
+            else:
+                idsD = dfD["id_item"].tolist()
+                mapaD = dfD.set_index("id_item").to_dict("index")
+                idD = st.selectbox(
+                    "Artículo a retirar:",
+                    options=idsD,
+                    format_func=lambda i: f"{mapaD[i]['clave']} · {mapaD[i]['nombre']} (${mapaD[i]['precio_base']:.2f})",
+                    key="sel_item_del_lat",
+                )
+                st.markdown("""
+                    <div class="caja-baja">
+                        <div class="dato-item">
+                            Si el producto ya tiene ventas registradas, deja su stock en <strong>0</strong> en la pestaña de edición para mantener intactos los tickets.
+                        </div>
+                    </div>
+                """, unsafe_allow_html=True)
+                st.markdown("<br>", unsafe_allow_html=True)
+                if st.button("Eliminar de la carta", type="primary", use_container_width=True, key="btn_borrar_lat"):
+                    info = tablasInfo[catD]
+                    try:
+                        with engine.begin() as conn:
+                            conn.execute(
+                                text(f"DELETE FROM {info['tabla']} WHERE {info['col_id']} = :id;"),
+                                {"id": int(idD)},
+                            )
+                        st.success("Artículo eliminado.")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"No se pudo eliminar: {error_pg(e)}")
