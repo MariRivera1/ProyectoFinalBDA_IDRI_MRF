@@ -2416,13 +2416,16 @@ def _vista_ventas(engine):
                     e.rol,
                     COUNT(DISTINCT p.id_pedido) AS tickets_atendidos,
                     COALESCE(SUM(p.total_final), 0) AS total_vendido,
-                    ROUND(
-                        COALESCE(SUM(p.total_final), 0) * 100.0 /
-                        NULLIF(SUM(COALESCE(SUM(p.total_final), 0)) OVER (), 0),
-                        2
+                    COALESCE(
+                        ROUND(
+                            COALESCE(SUM(p.total_final), 0) * 100.0 /
+                            NULLIF(SUM(COALESCE(SUM(p.total_final), 0)) OVER (), 0),
+                            2
+                        ),
+                        0
                     ) AS porcentaje_ingresos,
                     RANK() OVER (
-                        ORDER BY COALESCE(SUM(p.total_final), 0) DESC, COUNT(DISTINCT p.id_pedido) DESC
+                    ORDER BY COALESCE(SUM(p.total_final), 0) DESC, COUNT(DISTINCT p.id_pedido) DESC
                     ) AS ranking
                 FROM public.empleados e
                 JOIN public.pedidos p ON p.id_empleado = e.id_empleado
