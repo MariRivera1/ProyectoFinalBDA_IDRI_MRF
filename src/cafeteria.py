@@ -847,18 +847,23 @@ def error_pg(exc: Exception) -> str:
     return str(exc).strip()
 
 
-def mongo_col():
-    """Abre conexion a mongo y regresa la coleccion donde guardamos extras y notas"""
-    uri = "mongodb://localhost:27017/"
+def mongo_col(solo_lectura: bool = False):
+    """Abre conexion autenticada a mongo y regresa la coleccion donde guardamos extras y notas"""
+    uri_defecto = (
+        "mongodb://usr_reportes_mongo:Mongo_Reportes_2026!@localhost:27017/cafeteria_bd?authSource=cafeteria_bd"
+        if solo_lectura
+        else "mongodb://usr_cajero_mongo:Mongo_Cajero_2026!@localhost:27017/cafeteria_bd?authSource=cafeteria_bd"
+    )
     bd = "cafeteria_bd"
     col = "extras_pedidos"
     try:
         cfg = st.secrets.get("mongodb", {})
-        uri = cfg.get("uri", uri)
+        clave = "uri_reportes" if solo_lectura else "uri_cajero"
+        uri = cfg.get(clave, cfg.get("uri", uri_defecto))
         bd = cfg.get("database", bd)
         col = cfg.get("collection", col)
     except Exception:
-        pass
+        uri = uri_defecto
 
     cliente = MongoClient(uri, serverSelectionTimeoutMS=2500)
     cliente.admin.command("ping")
@@ -2388,15 +2393,24 @@ def _vista_ventas(engine):
                 SELECT
                     p.id_pedido,
                     p.folio,
-                    p.fecha_hora,
-                    p.total_base,
-                    p.total_extras,
-                    p.total_final,
+                    TO_CHAR(p.fecha_hora, 'DD/MM/YYYY HH24:MI:SS') AS fecha_hora,
+                    COALESCE(NULLIF(p.total_base, 0), det.suma_base, 0) AS total_base,
+                    COALESCE(NULLIF(p.total_extras, 0), det.suma_extras, 0) AS total_extras,
+                    COALESCE(NULLIF(p.total_final, 0), det.suma_total, 0) AS total_final,
                     COALESCE(
                         (e.nombre).primer_nombre || ' ' || (e.nombre).apellidop,
                         'Empleado #' || p.id_empleado
                     ) AS cajero
                 FROM public.pedidos p
+                LEFT JOIN (
+                    SELECT
+                        id_pedido,
+                        SUM(subtotal_base) AS suma_base,
+                        SUM(subtotal_extras) AS suma_extras,
+                        SUM(subtotal_linea) AS suma_total
+                    FROM public.detalle_pedido
+                    GROUP BY id_pedido
+                ) det ON p.id_pedido = det.id_pedido
                 LEFT JOIN public.empleados e ON p.id_empleado = e.id_empleado
                 ORDER BY p.fecha_hora DESC;
             """),
@@ -2406,6 +2420,15 @@ def _vista_ventas(engine):
         # Consulta analitica OLAP: Top 2 empleados con RANK() OVER y porcentaje de participacion
         dfTopEmpleados = pd.read_sql(
             text("""
+                WITH pedidos_reales AS (
+                    SELECT
+                        p.id_pedido,
+                        p.id_empleado,
+                        COALESCE(NULLIF(p.total_final, 0), SUM(d.subtotal_linea), 0) AS monto_pedido
+                    FROM public.pedidos p
+                    LEFT JOIN public.detalle_pedido d ON p.id_pedido = d.id_pedido
+                    GROUP BY p.id_pedido, p.id_empleado, p.total_final
+                )
                 SELECT
                     e.id_empleado,
                     TRIM(
@@ -2414,21 +2437,21 @@ def _vista_ventas(engine):
                         COALESCE((e.nombre).apellidom, '')
                     ) AS empleado,
                     e.rol,
-                    COUNT(DISTINCT p.id_pedido) AS tickets_atendidos,
-                    COALESCE(SUM(p.total_final), 0) AS total_vendido,
+                    COUNT(DISTINCT pr.id_pedido) AS tickets_atendidos,
+                    COALESCE(SUM(pr.monto_pedido), 0) AS total_vendido,
                     COALESCE(
                         ROUND(
-                            COALESCE(SUM(p.total_final), 0) * 100.0 /
-                            NULLIF(SUM(COALESCE(SUM(p.total_final), 0)) OVER (), 0),
+                            COALESCE(SUM(pr.monto_pedido), 0) * 100.0 /
+                            NULLIF(SUM(COALESCE(SUM(pr.monto_pedido), 0)) OVER (), 0),
                             2
                         ),
                         0
                     ) AS porcentaje_ingresos,
                     RANK() OVER (
-                    ORDER BY COALESCE(SUM(p.total_final), 0) DESC, COUNT(DISTINCT p.id_pedido) DESC
+                        ORDER BY COALESCE(SUM(pr.monto_pedido), 0) DESC, COUNT(DISTINCT pr.id_pedido) DESC
                     ) AS ranking
                 FROM public.empleados e
-                JOIN public.pedidos p ON p.id_empleado = e.id_empleado
+                JOIN pedidos_reales pr ON pr.id_empleado = e.id_empleado
                 GROUP BY e.id_empleado, e.nombre, e.rol
                 ORDER BY ranking ASC, total_vendido DESC
                 LIMIT 2;
@@ -2977,7 +3000,7 @@ def _vista_empleados(engine, usuario: dict):
 
     st.markdown("<br>", unsafe_allow_html=True)
     tAlta, tEditar, tBaja = st.tabs(["Registrar nuevo", "Actualizar datos", "Baja o eliminación"])
-    rolesDisponibles = ["cajero", "supervisor", "barista", "gerente"]
+    rolesDisponibles = ["cajero", "barista", "gerente"]
 
     with tAlta:
         with st.form("alta_emp", clear_on_submit=True):

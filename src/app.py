@@ -33,53 +33,42 @@ def limpiar_error(error: Exception) -> str:
 
 
 @st.cache_resource
-def obtener_motor():
-    # preparamos la conexion a la base de datos de la cafeteria
-    enlace=None
-    try:
-        secreto=st.secrets.get("connections",{}).get("postgresql",{})
-        if "url" in secreto:
-            enlace=secreto["url"]
-        elif secreto:
-            servidor=secreto.get("host","localhost")
-            puerto=secreto.get("port",5432)
-            base=secreto.get("database","Cafeteria")
-            usuario=secreto.get("username","postgres")
-            clave=secreto.get("password","postgres")
-            enlace=f"postgresql://{usuario}:{clave}@{servidor}:{puerto}/{base}?client_encoding=utf8"
-    except Exception:
-        enlace=None
-
-    if not enlace:
-        enlace="postgresql://postgres:postgres@localhost:5432/Cafeteria?client_encoding=utf8"
-
-    return create_engine(enlace,pool_pre_ping=True)
+def obtener_motor(rol: str = "login"):
+    # selecciona la conexion segun el rol autenticado en PostgreSQL
+    secreto = st.secrets.get("connections", {}).get("postgresql", {})
+    mapa_urls = {
+        "login": secreto.get("url_login"),
+        "cajero": secreto.get("url_cajero"),
+        "gerente": secreto.get("url_gerente"),
+    }
+    enlace = mapa_urls.get(rol) or secreto.get("url_login") or "postgresql://postgres:postgres@localhost:5432/Cafeteria?client_encoding=utf8"
+    return create_engine(enlace, pool_pre_ping=True)
 
 
-def validar_acceso(motor,curp: str,nombre: str) -> dict | None:
+def validar_acceso(motor, curp: str, nombre: str) -> dict | None:
     # limpiamos lo que escribio la persona para buscarla sin fallas
-    curp_limpia=(curp or "").strip().upper()
-    nombre_limpio=(nombre or "").strip().lower()
+    curp_limpia = (curp or "").strip().upper()
+    nombre_limpio = (nombre or "").strip().lower()
     if not curp_limpia or not nombre_limpio:
         return None
 
-    # buscamos al empleado por su curp en la tabla
+    # buscamos al empleado por su curp en la vista segura de login
     with motor.connect() as conexion:
-        fila=conexion.execute(
+        fila = conexion.execute(
             text("""
                 SELECT
                     id_empleado,
                     curp,
-                    (nombre).primer_nombre AS primer_nombre,
-                    (nombre).apellidop AS apellidop,
-                    (nombre).apellidom AS apellidom,
+                    primer_nombre,
+                    apellidop,
+                    apellidom,
                     rol,
                     activo
-                FROM public.empleados
+                FROM public.vw_empleados_login
                 WHERE UPPER(TRIM(curp)) = :curp
                 LIMIT 1;
             """),
-            {"curp":curp_limpia},
+            {"curp": curp_limpia},
         ).mappings().first()
 
     # si no existe o ya no trabaja aqui no lo dejamos pasar
@@ -87,20 +76,20 @@ def validar_acceso(motor,curp: str,nombre: str) -> dict | None:
         return None
 
     # armamos su nombre completo para revisar si coincide con lo que escribio
-    primer_nombre=str(fila["primer_nombre"] or "").strip()
-    paterno=str(fila["apellidop"] or "").strip()
-    materno=str(fila["apellidom"] or "").strip()
-    nombre_completo=" ".join(parte for parte in [primer_nombre,paterno,materno] if parte).strip()
+    primer_nombre = str(fila["primer_nombre"] or "").strip()
+    paterno = str(fila["apellidop"] or "").strip()
+    materno = str(fila["apellidom"] or "").strip()
+    nombre_completo = " ".join(parte for parte in [primer_nombre, paterno, materno] if parte).strip()
 
-    if nombre_limpio not in {primer_nombre.lower(),nombre_completo.lower()}:
+    if nombre_limpio not in {primer_nombre.lower(), nombre_completo.lower()}:
         return None
 
     # regresamos los datos listos para guardar su sesion
     return {
-        "id_empleado":int(fila["id_empleado"]),
-        "curp":str(fila["curp"]).strip().upper(),
-        "nombre":nombre_completo or primer_nombre,
-        "rol":str(fila["rol"]).strip().lower(),
+        "id_empleado": int(fila["id_empleado"]),
+        "curp": str(fila["curp"]).strip().upper(),
+        "nombre": nombre_completo or primer_nombre,
+        "rol": str(fila["rol"]).strip().lower(),
     }
 
 
@@ -387,15 +376,17 @@ def aplicar_estilo():
 
 
 def iniciar():
-    # encendemos la conexion y revisamos si ya hay alguien dentro
-    motor=obtener_motor()
+    # encendemos la conexion minima de login y revisamos si ya hay alguien dentro
+    motor_login = obtener_motor("login")
 
     if "usuario_logueado" not in st.session_state:
-        st.session_state.usuario_logueado=None
+        st.session_state.usuario_logueado = None
 
-    # si la persona ya entro la mandamos directo al panel de la cafeteria
+    # si la persona ya entro la mandamos directo al panel con los privilegios de su rol
     if st.session_state.usuario_logueado is not None:
-        mostrar_panel_cafeteria(motor,st.session_state.usuario_logueado)
+        rol_actual = st.session_state.usuario_logueado.get("rol", "cajero")
+        motor_sesion = obtener_motor(rol_actual)
+        mostrar_panel_cafeteria(motor_sesion, st.session_state.usuario_logueado)
         return
 
     # aplicamos los colores y diseno de la portada
@@ -407,10 +398,10 @@ def iniciar():
             <h1>☕ AROMITZ CAFETERÍA</h1>
             <p>Sistema de Gestión, Pedidos y Cobro en Barra</p>
         </div>
-    """,unsafe_allow_html=True)
+    """, unsafe_allow_html=True)
 
     # centramos el cuadro de acceso en medio de la pantalla
-    _,centro,_=st.columns([1.1,1.3,1.1])
+    _, centro, _ = st.columns([1.1, 1.3, 1.1])
     with centro:
         # cuadro de ayuda arriba de los campos
         st.markdown("""
@@ -418,20 +409,20 @@ def iniciar():
                 <b>Bienvenido de nuevo.</b><br>
                 Escribe tu <b>CURP</b> y tu <b>primer nombre</b> (o nombre completo) para abrir tu turno.
             </div>
-        """,unsafe_allow_html=True)
+        """, unsafe_allow_html=True)
 
         # formulario con las cajas de texto y el boton principal para entrar
         with st.form("form_login_cafeteria"):
-            curp=st.text_input("CURP del empleado",max_chars=18,placeholder="Ej. GORV960923MVZMY02")
-            nombre=st.text_input("Nombre",placeholder="Ej. Valeria o Valeria Gomez Reyes")
-            entrar=st.form_submit_button("Abrir turno e ingresar",type="primary",use_container_width=True)
+            curp = st.text_input("CURP del empleado", max_chars=18, placeholder="Ej. GORV960923MVZMY02")
+            nombre = st.text_input("Nombre", placeholder="Ej. Valeria o Valeria Gomez Reyes")
+            entrar = st.form_submit_button("Abrir turno e ingresar", type="primary", use_container_width=True)
 
         # revisamos los datos cuando presionan el boton de ingresar
         if entrar:
             try:
-                empleado=validar_acceso(motor,curp,nombre)
+                empleado = validar_acceso(motor_login, curp, nombre)
                 if empleado:
-                    st.session_state.usuario_logueado=empleado
+                    st.session_state.usuario_logueado = empleado
                     st.rerun()
                 else:
                     st.error("Los datos no coinciden o el empleado está dado de baja.")
@@ -441,19 +432,19 @@ def iniciar():
         st.markdown("---")
 
         # bloque directo para cargar el csv a postgres y mongodb antes de entrar
-        ruta="data/dataset_cafeteria.csv"
-        if not os.path.exists(ruta) and os.path.exists(os.path.join("..",ruta)):
-            ruta=os.path.join("..",ruta)
+        ruta = "data/dataset_cafeteria.csv"
+        if not os.path.exists(ruta) and os.path.exists(os.path.join("..", ruta)):
+            ruta = os.path.join("..", ruta)
 
         st.markdown("""
             <div class="etiqueta-csv">CSV:</div>
             <div class="caja-ruta-csv">data/dataset_cafeteria.csv</div>
-        """,unsafe_allow_html=True)
+        """, unsafe_allow_html=True)
 
         # boton para poblar tablas reales y mongodb desde el archivo de la carpeta
-        if st.button("Cargar CSV",use_container_width=True,key="btn_cargar_csv_login"):
+        if st.button("Cargar CSV", use_container_width=True, key="btn_cargar_csv_login"):
             try:
-                listo,mensaje=cargar_datos_csv(motor,ruta)
+                listo, mensaje = cargar_datos_csv(obtener_motor("gerente"), ruta)
                 if listo:
                     st.cache_data.clear()
                     st.success(mensaje)
@@ -463,5 +454,5 @@ def iniciar():
                 st.error(f"Error al cargar el CSV: {limpiar_error(error)}")
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     iniciar()
