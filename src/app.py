@@ -137,7 +137,10 @@ def cargar_datos_csv(motor,ruta: str):
         else:
             return False,f"No se encontró el archivo CSV en: {ruta}"
 
-    tabla=pd.read_csv(archivo)
+    try:
+        tabla=pd.read_csv(archivo,encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        tabla=pd.read_csv(archivo,encoding="latin-1")
     if tabla.empty:
         return False,"El archivo CSV está vacío."
 

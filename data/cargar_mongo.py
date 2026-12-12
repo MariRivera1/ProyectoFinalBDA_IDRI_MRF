@@ -7,7 +7,10 @@ ruta_csv = Path("dataset_cafeteria.csv")
 if not ruta_csv.exists():
     ruta_csv = Path("data/dataset_cafeteria.csv")
 
-df = pd.read_csv(ruta_csv)
+try:
+    df = pd.read_csv(ruta_csv, encoding="utf-8-sig")
+except UnicodeDecodeError:
+    df = pd.read_csv(ruta_csv, encoding="latin-1")
 df_extras = df[
     df["id_mongo"].notna() & (df["id_mongo"].astype(str).str.strip() != "")
 ].copy()
