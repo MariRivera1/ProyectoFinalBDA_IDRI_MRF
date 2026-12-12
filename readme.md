@@ -44,13 +44,13 @@ Crear el archivo `.streamlit/secrets.toml` en la raíz del proyecto con las URLs
 
 ```toml
 [connections.postgresql]
-url_login   = "postgresql://usr_login_aromitz:Login_Aromitz_2026!@localhost:5432/bd_cafeteria?client_encoding=utf8"
-url_cajero  = "postgresql://usr_cajero_aromitz:Cajero_Aromitz_2026!@localhost:5432/bd_cafeteria?client_encoding=utf8"
-url_gerente = "postgresql://usr_gerente_aromitz:Gerente_Aromitz_2026!@localhost:5432/bd_cafeteria?client_encoding=utf8"
+url_login   = "postgresql://usr_login_aromitz:<PASSWORD_LOGIN>@localhost:5432/bd_cafeteria?client_encoding=utf8"
+url_cajero  = "postgresql://usr_cajero_aromitz:<PASSWORD_CAJERO>@localhost:5432/bd_cafeteria?client_encoding=utf8"
+url_gerente = "postgresql://usr_gerente_aromitz:<PASSWORD_GERENTE>@localhost:5432/bd_cafeteria?client_encoding=utf8"
 
 [mongodb]
-uri_cajero   = "mongodb://usr_cajero_mongo:Mongo_Cajero_2026!@localhost:27017/cafeteria_bd?authSource=cafeteria_bd"
-uri_reportes = "mongodb://usr_reportes_mongo:Mongo_Reportes_2026!@localhost:27017/cafeteria_bd?authSource=cafeteria_bd"
+uri_cajero   = "mongodb://usr_cajero_mongo:<PASSWORD_MONGO_CAJERO>@localhost:27017/cafeteria_bd?authSource=cafeteria_bd"
+uri_reportes = "mongodb://usr_reportes_mongo:<PASSWORD_MONGO_REPORTES>@localhost:27017/cafeteria_bd?authSource=cafeteria_bd"
 database     = "cafeteria_bd"
 collection   = "extras_pedidos"
 ```
