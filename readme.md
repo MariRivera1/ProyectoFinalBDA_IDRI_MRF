@@ -53,6 +53,7 @@ uri_cajero   = "mongodb://usr_cajero_mongo:Mongo_Cajero_2026!@localhost:27017/ca
 uri_reportes = "mongodb://usr_reportes_mongo:Mongo_Reportes_2026!@localhost:27017/cafeteria_bd?authSource=cafeteria_bd"
 database     = "cafeteria_bd"
 collection   = "extras_pedidos"
+```
 
 ## Ejecución
 
